@@ -12,6 +12,7 @@
 | 02 | Navigation 多页应用 | `NavPathStack` + `PageMap` + `NavDestination` 的带参跳转与返回 |
 | 03 | 打卡落盘与云端同步 | Preferences 的 `put`/`flush`、HTTP 的超时与 `destroy` |
 | 04 | 服务卡片与打包 | Form Kit 卡片、调试签名与发布签名、`.app` 产物 |
+| 05 | 搜索与学习统计 | `Search` 本地过滤、按章节聚合完成率、统计子页 |
 
 ## 目录
 
@@ -26,7 +27,7 @@ assets/style.css      样式
 
 ## 进度
 
-- [x] 四课正文与源码交付
+- [x] 五课正文与源码交付
 - [ ] 安装 DevEco Studio（本机未装）
 - [ ] 代码编译验证（当前全部未经编译）
 - [ ] 真机跑通第 3 课验收 2、5 条

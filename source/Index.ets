@@ -3,6 +3,7 @@ import { StudyItem } from '../model/StudyItem';
 import { Store } from '../common/Store';
 import { fetchLessons, RemoteLesson } from '../common/RemoteLessons';
 import { DetailPage } from './DetailPage';
+import { StatsPage } from './StatsPage';
 
 @Entry
 @Component
@@ -45,12 +46,13 @@ struct Index {
   @State doneIds: number[] = [];
   @State syncing: boolean = false;
   @State tip: string = '';
+  // 第 5 课新增：搜索关键词
+  @State keyword: string = '';
 
   async aboutToAppear(): Promise<void> {
     await this.initStore();
   }
 
-  // 本地存储初始化 + 读回已打卡列表
   async initStore(): Promise<void> {
     try {
       const ctx = getContext(this) as common.UIAbilityContext;
@@ -61,7 +63,6 @@ struct Index {
     }
   }
 
-  // 子页返回后重新读一遍，保证首页和详情页一致
   async refreshDone(): Promise<void> {
     try {
       this.doneIds = await this.store.loadDoneIds();
@@ -91,11 +92,26 @@ struct Index {
       this.items = mapped;
       this.tip = '同步成功，共 ' + mapped.length + ' 条';
     } catch (e) {
-      // 失败不清空、不回滚，本地数据原样保留
       this.tip = '同步失败，已保留本地数据';
     } finally {
       this.syncing = false;
     }
+  }
+
+  // 第 5 课：按标题或描述过滤。空关键词返回原列表
+  private visible(): StudyItem[] {
+    const kw: string = this.keyword.trim().toLowerCase();
+    if (kw.length === 0) {
+      return this.items;
+    }
+    const out: StudyItem[] = [];
+    for (let i = 0; i < this.items.length; i++) {
+      const it: StudyItem = this.items[i];
+      if (it.title.toLowerCase().indexOf(kw) >= 0 || it.desc.toLowerCase().indexOf(kw) >= 0) {
+        out.push(it);
+      }
+    }
+    return out;
   }
 
   @Builder
@@ -105,6 +121,12 @@ struct Index {
         stack: this.pageStack,
         item: param as StudyItem,
         store: this.store,
+        doneIds: this.doneIds
+      })
+    } else if (name === 'stats') {
+      StatsPage({
+        stack: this.pageStack,
+        items: this.items,
         doneIds: this.doneIds
       })
     }
@@ -127,6 +149,16 @@ struct Index {
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
+          Button('统计')
+            .height(32)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .margin({ right: 8 })
+            .onClick(() => {
+              this.pageStack.pushPath({ name: 'stats' });
+            })
+
           if (this.syncing) {
             LoadingProgress()
               .width(24)
@@ -146,6 +178,16 @@ struct Index {
         .width('100%')
         .margin({ bottom: 8 })
 
+        // 第 5 课：搜索框
+        Search({ value: this.keyword, placeholder: '搜索任务名或描述' })
+          .height(36)
+          .placeholderColor('#9CA3AF')
+          .backgroundColor('#FFFFFF')
+          .onChange((v: string) => {
+            this.keyword = v;
+          })
+          .margin({ bottom: 10 })
+
         if (this.tip.length > 0) {
           Text(this.tip)
             .fontSize(12)
@@ -157,46 +199,54 @@ struct Index {
             .margin({ bottom: 8 })
         }
 
-        List({ space: 10 }) {
-          ForEach(this.items, (it: StudyItem) => {
-            ListItem() {
-              Row() {
-                Column({ space: 4 }) {
-                  Text(it.title)
-                    .fontSize(15)
-                    .fontWeight(FontWeight.Medium)
-                    .width('100%')
-                  Text(it.chapter + ' · ' + it.minutes + ' 分钟')
-                    .fontSize(12)
-                    .fontColor('#6B7280')
-                    .width('100%')
-                }
-                .alignItems(HorizontalAlign.Start)
-                .layoutWeight(1)
-
-                Text(this.doneIds.includes(it.id) ? '已打卡' : '›')
-                  .fontSize(this.doneIds.includes(it.id) ? 12 : 22)
-                  .fontColor(this.doneIds.includes(it.id) ? '#52C41A' : '#9CA3AF')
-              }
-              .width('100%')
-              .padding(14)
-              .backgroundColor(Color.White)
-              .borderRadius(12)
-              .onClick(() => {
-                this.pageStack.pushPath({
-                  name: 'detail',
-                  param: it,
-                  // 子页出栈时回调，用来刷新打卡状态
-                  onPop: () => {
-                    this.refreshDone();
+        if (this.visible().length === 0) {
+          Text('没有匹配“' + this.keyword + '”的任务')
+            .fontSize(13)
+            .fontColor('#9CA3AF')
+            .width('100%')
+            .padding(24)
+            .textAlign(TextAlign.Center)
+        } else {
+          List({ space: 10 }) {
+            ForEach(this.visible(), (it: StudyItem) => {
+              ListItem() {
+                Row() {
+                  Column({ space: 4 }) {
+                    Text(it.title)
+                      .fontSize(15)
+                      .fontWeight(FontWeight.Medium)
+                      .width('100%')
+                    Text(it.chapter + ' · ' + it.minutes + ' 分钟')
+                      .fontSize(12)
+                      .fontColor('#6B7280')
+                      .width('100%')
                   }
-                });
-              })
-            }
-          }, (it: StudyItem) => it.id.toString())
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+
+                  Text(this.doneIds.includes(it.id) ? '已打卡' : '›')
+                    .fontSize(this.doneIds.includes(it.id) ? 12 : 22)
+                    .fontColor(this.doneIds.includes(it.id) ? '#52C41A' : '#9CA3AF')
+                }
+                .width('100%')
+                .padding(14)
+                .backgroundColor(Color.White)
+                .borderRadius(12)
+                .onClick(() => {
+                  this.pageStack.pushPath({
+                    name: 'detail',
+                    param: it,
+                    onPop: () => {
+                      this.refreshDone();
+                    }
+                  });
+                })
+              }
+            }, (it: StudyItem) => it.id.toString())
+          }
+          .width('100%')
+          .layoutWeight(1)
         }
-        .width('100%')
-        .layoutWeight(1)
       }
       .width('100%')
       .height('100%')

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>05 · 搜索与学习统计 | 鸿蒙学习记录</title>
+<meta name="description" content="用 Search 组件做本地过滤、新增统计子页、按章节聚合完成率，纯端侧能力，零外部依赖。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘与网络</a>
+      <a href="lesson-4.html">04 卡片与打包</a>
+      <a href="lesson-5.html" aria-current="page">05 搜索与统计</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>第 5 课：搜索与学习统计</h1>
+  <p class="lead">这一课不加服务器、不接账号，只用端侧能力：一个搜索框过滤列表，一个统计页回答"我到底学到哪了"。</p>
+
+  <div class="toc">
+    <a href="#why">为什么选这个</a>
+    <a href="#files">改了什么</a>
+    <a href="#code">关键代码</a>
+    <a href="#check">验收</a>
+    <a href="#pit">坑</a>
+  </div>
+
+  <h2 id="why">一、为什么第 5 课选它</h2>
+  <p>后面的方向有两条，无论走哪条，搜索与统计都用得上：做完整应用，它是留存的基本盘；转系统与安全，它练的是"状态 → 派生数据 → 渲染"这条最基础的链路。</p>
+  <p>更实际的理由：这一课<strong>零外部依赖</strong>。不需要 AGC、不需要服务器、不需要真机，预览器就能验完，是当前条件下最快能闭环的一课。</p>
+
+  <h2 id="files">二、改了什么</h2>
+  <table>
+    <tr><th>文件</th><th>状态</th><th>说明</th></tr>
+    <tr><td><code class="inline">common/Progress.ets</code></td><td>新增</td><td>按章节聚合完成率、总完成率</td></tr>
+    <tr><td><code class="inline">pages/StatsPage.ets</code></td><td>新增</td><td>统计子页，NavDestination</td></tr>
+    <tr><td><code class="inline">pages/Index.ets</code></td><td>重写</td><td>加 Search、加"统计"入口、PageMap 多一个分支</td></tr>
+  </table>
+  <p>其余文件不动。第 3 课的 Store 与 RemoteLessons 原样复用——这也是前几课"每课只加一层"的好处。</p>
+
+  <h2 id="code">三、关键代码</h2>
+
+  <h3>1. 派生数据靠函数算，不另存一份状态</h3>
+  <p>搜索结果是 <code class="inline">items</code> 与 <code class="inline">keyword</code> 算出来的，不需要再建一个 <code class="inline">filtered</code> 状态去同步维护——两份状态一定会打架。</p>
+  <pre><span class="cap">pages/Index.ets（节选）</span>@State keyword: string = ''
+
+private visible(): StudyItem[] {
+  const kw: string = this.keyword.trim().toLowerCase()
+  if (kw.length === 0) {
+    return this.items
+  }
+  const out: StudyItem[] = []
+  for (let i = 0; i &lt; this.items.length; i++) {
+    const it: StudyItem = this.items[i]
+    if (it.title.toLowerCase().indexOf(kw) &gt;= 0 ||
+        it.desc.toLowerCase().indexOf(kw) &gt;= 0) {
+      out.push(it)
+    }
+  }
+  return out
+}</pre>
+
+  <h3>2. Search 只做一件事：把值写回状态</h3>
+  <pre><span class="cap">pages/Index.ets（节选）</span>Search({ value: this.keyword, placeholder: '搜索任务名或描述' })
+  .height(36)
+  .placeholderColor('#9CA3AF')
+  .backgroundColor('#FFFFFF')
+  .onChange((v: string) =&gt; {
+    this.keyword = v
+  })</pre>
+  <p><code class="inline">onChange</code> 里只赋值，不查库、不发请求。值一变，<code class="inline">@State</code> 触发重绘，<code class="inline">visible()</code> 自然算出新列表。</p>
+
+  <h3>3. 统计页是"又一个 NavDestination"</h3>
+  <pre><span class="cap">pages/StatsPage.ets（节选）</span>@Component
+export struct StatsPage {
+  stack: NavPathStack = new NavPathStack()
+  items: StudyItem[] = []
+  doneIds: number[] = []
+
+  build() {
+    NavDestination() {
+      Column({ space: 18 }) {
+        Text(String(overallPercent(this.items, this.doneIds)) + '%')
+          .fontSize(40).fontWeight(FontWeight.Bold)
+
+        ForEach(chapterStats(this.items, this.doneIds), (s: ChapterStat) =&gt; {
+          Column({ space: 6 }) {
+            Row() {
+              Text(s.chapter).fontSize(13).layoutWeight(1)
+              Text(s.done + ' / ' + s.total).fontSize(12)
+            }
+            Stack({ alignContent: Alignment.Start }) {
+              Row().width('100%').height(6).backgroundColor('#F0EEE8').borderRadius(3)
+              Row().width(s.percent + '%').height(6)
+                .backgroundColor(s.percent === 100 ? '#52C41A' : '#4A90D9').borderRadius(3)
+            }
+          }
+        }, (s: ChapterStat) =&gt; s.chapter)
+      }
+      .padding(20).alignItems(HorizontalAlign.Start)
+    }
+    .title('学习统计')
+  }
+}</pre>
+  <p>它和 DetailPage 一样是普通组件，不用去 <code class="inline">main_pages.json</code> 注册。</p>
+
+  <h3>4. PageMap 多一个分支，入口就通了</h3>
+  <pre><span class="cap">pages/Index.ets（节选）</span>@Builder
+PageMap(name: string, param: object) {
+  if (name === 'detail') {
+    DetailPage({ stack: this.pageStack, item: param as StudyItem,
+                 store: this.store, doneIds: this.doneIds })
+  } else if (name === 'stats') {
+    StatsPage({ stack: this.pageStack, items: this.items, doneIds: this.doneIds })
+  }
+}
+
+// 头部按钮
+Button('统计').onClick(() =&gt; { this.pageStack.pushPath({ name: 'stats' }) })</pre>
+
+  <h3>5. 为什么聚合不用 Map</h3>
+  <p><code class="inline">chapterStats</code> 完全走数组：章节名数组 + 总数数组 + 完成数数组，靠下标对齐。理由很朴素——数组在任何 ArkTS 版本里行为都一样，而 Map 在跨线程、序列化、深拷贝时的边界更多。学习阶段少一个变量源，就少一类难查的问题。</p>
+
+  <h2 id="check">四、验收五条</h2>
+  <ul class="check">
+    <li>输入"Ark"，列表只剩 1 条（ArkTS 语言基础）</li>
+    <li>输入"布局"，靠描述命中 ArkUI 那条，说明搜索覆盖了正文</li>
+    <li>清空输入框，4 条全部回来</li>
+    <li>点「统计」进入统计页，顶部百分比 = 首页"已完成 X / 4"的换算值</li>
+    <li>打卡 1 条后返回统计页，对应章节的条与百分比跟着变</li>
+  </ul>
+  <p>第 5 条要返回后再进统计页，因为统计页拿的是进入那一刻的数据——要实时刷新得靠 <code class="inline">onPop</code>，这一课没做，留给你练。</p>
+
+  <h2 id="pit">五、四个坑</h2>
+  <table>
+    <tr><th>现象</th><th>原因</th><th>处理</th></tr>
+    <tr><td>搜索后列表整页重建、闪烁</td><td>ForEach 的 key 用了变化值</td><td>key 用 <code class="inline">it.id.toString()</code>，保持稳定</td></tr>
+    <tr><td>中文搜索不命中</td><td>对中文做了 toLowerCase 以外的处理</td><td>中文不需要转小写，只对英文字段做</td></tr>
+    <tr><td>统计页数字不更新</td><td>NavDestination 拿的是入栈时的副本</td><td>加 onPop 回首页刷新，或返回后重进</td></tr>
+    <tr><td>卡片里想放 Search</td><td>卡片能力阉割，交互组件不支持</td><td>卡片只做展示，搜索留在应用内</td></tr>
+  </table>
+
+  <div class="note warnbox">
+    <strong>仍然没编译过。</strong>本机没有 DevEco 与 SDK，这一课同样按 ArkTS 规范手写。Search 的 <code class="inline">value</code> 与 <code class="inline">onChange</code> 在某些版本要求成对出现，若报类型不匹配，把报错原文贴回来。
+  </div>
+
+  <p><a href="index.html">← 回到目录</a></p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+
+</body>
+</html>
