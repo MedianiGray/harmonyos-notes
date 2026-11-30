@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01 · 环境与第一个页面 | 鸿蒙学习记录</title>
+<meta name="description" content="DevEco Studio 安装、Empty Ability 建工程、ArkTS 声明式页面的最小闭环，含本机环境实测与三处常见错误更正。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html" aria-current="page">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘与网络</a>
+      <a href="lesson-4.html">04 卡片与打包</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>第 1 课：环境与第一个页面</h1>
+  <p class="lead">这一课只求一个结果：装好 IDE，建一个工程，改一行代码，在屏幕上看到它变了。</p>
+
+  <div class="toc">
+    <a href="#req">环境要求</a>
+    <a href="#install">安装</a>
+    <a href="#project">建工程</a>
+    <a href="#code">第一个页面</a>
+    <a href="#run">跑起来</a>
+    <a href="#check">验收</a>
+  </div>
+
+  <h2 id="req">一、先看要求，再看自己</h2>
+  <table>
+    <tr><th>项</th><th>官方要求</th><th>本机实测</th><th>判定</th></tr>
+    <tr><td>系统</td><td>Windows 10/11 64 位</td><td>Windows 10 64 位</td><td>✅</td></tr>
+    <tr><td>内存</td><td>16 GB 及以上</td><td>7.4 GB</td><td>❌ 模拟器跑不动</td></tr>
+    <tr><td>磁盘</td><td>100 GB 及以上</td><td>I 盘余 33.1 GB</td><td>⚠️ 够装、不够宽裕</td></tr>
+    <tr><td>分辨率</td><td>1280×800 及以上</td><td>满足</td><td>✅</td></tr>
+    <tr><td>虚拟化</td><td>模拟器需要</td><td>固件关闭（Hypervisor 在跑）</td><td>⚠️ 模拟器有风险</td></tr>
+  </table>
+  <p>结论很直接：<strong>IDE 能装，模拟器别指望。</strong>预览器看界面，真机做验收。</p>
+
+  <h2 id="install">二、安装</h2>
+  <ol>
+    <li><strong>下载</strong>：华为开发者联盟「下载中心」，需要登录华为账号才能下。账号与实名只能本人操作。</li>
+    <li><strong>安装路径</strong>：装到 <code class="inline">I:\ProgramFiles\Huawei\DevEco Studio</code>，不要用默认的 C 盘（C 盘只剩 6.3 GB，安装包本体约 7.1 GB）。</li>
+    <li><strong>安装选项</strong>：勾「创建桌面快捷方式」；「添加 bin 到 PATH」建议勾上，之后 <code class="inline">hdc</code> 可直接用。</li>
+    <li><strong>首次启动</strong>：若弹出 <code class="inline">Import DevEco Studio Settings</code>，选 <strong>Do not import settings</strong>。</li>
+    <li><strong>体检</strong>：进欢迎页点 <strong>Diagnose</strong>，把红叉项逐条处理。</li>
+  </ol>
+
+  <div class="note">
+    <strong>SDK 不用单独装。</strong>DevEco Studio 把 HarmonyOS SDK、Node.js、Hvigor、OHPM、模拟器平台打成一个包，SDK 位于安装目录的 <code class="inline">sdk</code> 下；建工程时也不需要额外挑 API 版本。
+  </div>
+  <p class="kbd">从 6.0.0 Beta1 起中文化插件默认启用，界面是中文，不用另装。</p>
+
+  <h2 id="project">三、建工程</h2>
+  <ol>
+    <li><code class="inline">Create Project</code> → 模板 <strong>Empty Ability</strong> → 模型选 <strong>Stage</strong>。</li>
+    <li>工程路径<strong>不要带中文和空格</strong>，这是最容易埋雷的地方。</li>
+    <li>建好后先直接 Run 一次默认模板，确认环境本身是通的，再去改代码。</li>
+  </ol>
+
+  <h2 id="code">四、第一个页面</h2>
+  <p>把 <code class="inline">entry/src/main/ets/pages/Index.ets</code> 换成下面这段，就是一个能交互的最小页：</p>
+  <pre><span class="cap">ets/Index.ets</span>@Entry
+@Component
+struct Index {
+  @State count: number = 0
+
+  build() {
+    Column({ space: 16 }) {
+      Text('第 1 课：第一个页面')
+        .fontSize(22)
+        .fontWeight(FontWeight.Medium)
+
+      Text(`点击次数：${this.count}`)
+        .fontSize(16)
+        .fontColor('#6f6f78')
+
+      Button('点我 +1')
+        .onClick(() =&gt; {
+          this.count += 1
+        })
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+  }
+}</pre>
+
+  <p>三个装饰器各管一件事：</p>
+  <table>
+    <tr><th>装饰器</th><th>管什么</th><th>少了它</th></tr>
+    <tr><td><code class="inline">@Entry</code></td><td>标记这是入口页</td><td>路由找不到它，编译期就报错</td></tr>
+    <tr><td><code class="inline">@Component</code></td><td>声明这是可复用的 UI 单元</td><td>不能作为页面渲染</td></tr>
+    <tr><td><code class="inline">@State</code></td><td>声明"变了要重绘"的状态</td><td>变量改了界面不动</td></tr>
+  </table>
+  <p><code class="inline">@State</code> 是鸿蒙声明式 UI 的核心：<strong>你改数据，框架帮你改界面</strong>，不需要去找控件再 setText。</p>
+
+  <h2 id="run">五、跑起来</h2>
+  <ul>
+    <li><strong>预览器</strong>：编辑器右上角 Previewer，改代码即刷新，吃内存少，适合调布局。</li>
+    <li><strong>真机</strong>：手机开开发者模式与 USB 调试，用 <code class="inline">hdc list targets</code> 确认设备已连，再点 Run。</li>
+    <li><strong>模拟器</strong>：本机内存与虚拟化都不达标，先放弃。</li>
+  </ul>
+
+  <h2 id="check">六、验收</h2>
+  <ul class="check">
+    <li>工程能 Build 成功，无红色报错</li>
+    <li>预览器或真机能看到标题、计数、按钮三行内容</li>
+    <li>点按钮，计数从 0 变 1，界面立刻变化</li>
+    <li>退出重进，计数回到 0（说明它只活在内存里，第 3 课才让它落盘）</li>
+  </ul>
+
+  <div class="note warnbox">
+    <strong>这一课最初的三处错误，已在这份笔记里改掉：</strong>一是把 SDK 当独立下载项；二是建议用 <code class="inline">@ohos.router</code> 做跳转；三是说所有页面都要注册 <code class="inline">main_pages.json</code>。三条都不成立，第 2 课起按更正后的口径写。
+  </div>
+
+  <p><a href="lesson-2.html">下一课：Navigation 多页应用 →</a></p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+
+</body>
+</html>

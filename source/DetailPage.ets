@@ -1,0 +1,111 @@
+import { StudyItem } from '../model/StudyItem';
+import { Store } from '../common/Store';
+
+// NavDestination 子页：不是 @Entry 页面，所以不用去 main_pages.json 注册
+@Component
+export struct DetailPage {
+  // 页面栈由父页传进来，用于 pop 返回
+  stack: NavPathStack = new NavPathStack();
+  // 父页通过 pushPath 的 param 传过来的数据
+  item: StudyItem = { id: 0, title: '', chapter: '', desc: '', minutes: 0 };
+  // 复用父页的 Store 实例（同一个对象，已初始化）
+  store: Store = new Store();
+  // 父页当前已打卡列表的副本，用于计算新的全量列表
+  doneIds: number[] = [];
+
+  @State done: boolean = false;
+  @State saving: boolean = false;
+
+  aboutToAppear(): void {
+    this.done = this.doneIds.includes(this.item.id);
+  }
+
+  async toggle(): Promise<void> {
+    if (this.saving) {
+      return;
+    }
+    this.saving = true;
+    const prevDoneIds: number[] = this.doneIds.slice();
+    const prevDone: boolean = this.done;
+
+    // 先在本地算出完整新列表，再整体写盘
+    const next: number[] = [];
+    for (let i = 0; i < this.doneIds.length; i++) {
+      if (this.doneIds[i] !== this.item.id) {
+        next.push(this.doneIds[i]);
+      }
+    }
+    if (!this.done) {
+      next.push(this.item.id);
+    }
+
+    this.doneIds = next;
+    this.done = !this.done;
+
+    try {
+      await this.store.saveDoneIds(next);
+    } catch (e) {
+      // 写盘失败就把界面状态回滚，避免"看起来成功了其实没存"
+      this.done = prevDone;
+      this.doneIds = prevDoneIds;
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  build() {
+    NavDestination() {
+      Column({ space: 14 }) {
+        Text(this.item.chapter)
+          .fontSize(12)
+          .fontColor('#6B7280')
+          .width('100%')
+
+        Text(this.item.title)
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .width('100%')
+
+        Text(this.item.desc)
+          .fontSize(14)
+          .fontColor('#4B5563')
+          .lineHeight(22)
+          .width('100%')
+
+        Row({ space: 10 }) {
+          Text('预计 ' + this.item.minutes + ' 分钟')
+            .fontSize(12)
+            .fontColor('#6B7280')
+          Text(this.done ? '已打卡' : '未打卡')
+            .fontSize(12)
+            .fontColor(this.done ? '#52C41A' : '#D48806')
+        }
+        .width('100%')
+
+        Button(this.saving ? '保存中…' : (this.done ? '取消打卡' : '标记已打卡'))
+          .width('100%')
+          .height(44)
+          .backgroundColor('#4A90D9')
+          .onClick(() => {
+            this.toggle();
+          })
+
+        Button('返回上一页')
+          .width('100%')
+          .height(44)
+          .backgroundColor('#EEF3FA')
+          .fontColor('#1A1B1C')
+          .onClick(() => {
+            // 出栈，触发首页的 onPop 回调
+            this.stack.pop();
+          })
+      }
+      .width('100%')
+      .height('100%')
+      .padding(20)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .title(this.item.title)
+    .backgroundColor('#F4F3EE')
+  }
+}

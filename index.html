@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>鸿蒙学习记录 · HarmonyOS Notes</title>
+<meta name="description" content="从零到上架的鸿蒙应用开发笔记：环境、ArkUI、Navigation、持久化与网络、服务卡片与打包。含可直接落地的 ArkTS 源码。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘与网络</a>
+      <a href="lesson-4.html">04 卡片与打包</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <h1>用四个最小闭环，把鸿蒙应用开发走一遍</h1>
+  <p class="lead">目标不是看完文档，而是手里有四份能落到工程里的代码：一个页面、一次跳转、一次落盘、一张桌面卡片，最后打包。</p>
+
+  <div class="meta">
+    <span class="chip warn">环境未就绪 · 本机无 DevEco</span>
+    <span class="chip warn">代码未经编译</span>
+    <span class="chip">路线：预览器 + 真机</span>
+    <span class="chip ok">四课已交付</span>
+  </div>
+
+  <h2>课程</h2>
+  <div class="grid">
+    <a class="card" href="lesson-1.html">
+      <div class="no">LESSON 01</div>
+      <div class="t">环境与第一个页面</div>
+      <div class="d">DevEco 安装、Empty Ability 建工程、@Entry / @Component / @State 的最小声明式页面。</div>
+    </a>
+    <a class="card" href="lesson-2.html">
+      <div class="no">LESSON 02</div>
+      <div class="t">Navigation 多页应用</div>
+      <div class="d">PageMap + pushPath + NavDestination：一次带数据的跳转，和一次不丢状态的返回。</div>
+    </a>
+    <a class="card" href="lesson-3.html">
+      <div class="no">LESSON 03</div>
+      <div class="t">打卡落盘与云端同步</div>
+      <div class="d">Preferences 的 put / flush、HTTP 的超时与 destroy、跨页刷新用写盘读盘而不是共享变量。</div>
+    </a>
+    <a class="card" href="lesson-4.html">
+      <div class="no">LESSON 04</div>
+      <div class="t">服务卡片与打包</div>
+      <div class="d">卡片只能同步返回、数据靠 LocalStorageProp 绑定、签名四步到 .app 产物。</div>
+    </a>
+  </div>
+
+  <h2>这次学的是什么</h2>
+  <p>鸿蒙的应用开发主线是 <strong>ArkTS + ArkUI + Ability</strong> 三件套。四课把它们按"能用"的顺序串起来，每课只加一个新能力，前课的产物直接变成后课的底座。</p>
+  <p>环境侧有一条硬约束先摆明：DevEco Studio 只有 Windows 和 macOS 版本，官方 FAQ 明确没有 Linux 版；本地模拟器对内存要求 16 GB 起，且要虚拟化固件。这台机器实测 7.4 GB 内存、虚拟化固件关闭，走模拟器这条路是逆流。</p>
+
+  <div class="note warnbox">
+    <strong>当前环境的实测结论</strong><br>
+    内存 7.4 GB（要求 ≥16 GB）· C 盘余 6.3 GB · I 盘余 33.1 GB · 已装 eNSP，无 DevEco / SDK / hdc。<br>
+    所以路线是：装 IDE 到 I 盘 → 用预览器看界面 → 真机跑验收。等加内存再回头开模拟器。
+  </div>
+
+  <h2>四课之间的关系</h2>
+  <table>
+    <tr><th>课</th><th>新增能力</th><th>验收的核心一条</th></tr>
+    <tr><td>01</td><td>工程与声明式 UI</td><td>能 Run 起来，页面能显示一段文字并随状态变化</td></tr>
+    <tr><td>02</td><td>页面栈与传参</td><td>点进去、返回后首页状态不丢</td></tr>
+    <tr><td>03</td><td>持久化与网络</td><td>杀进程重开，数据还在</td></tr>
+    <tr><td>04</td><td>卡片与签名</td><td>桌面卡片能读到同一个数据源</td></tr>
+  </table>
+
+  <h2>源码</h2>
+  <p>四课的 ArkTS 文件、卡片配置片段都在 <a href="source/">source/</a> 目录，可直接下载覆盖到自己工程对应路径。目录结构与工程中的 <code class="inline">entry/src/main/ets/</code> 一致。</p>
+
+  <h2>三处必须写在最前面的更正</h2>
+  <ol>
+    <li><strong>SDK 不用单独下载。</strong>DevEco 把 HarmonyOS SDK、Node.js、Hvigor、OHPM 打成一个包，SDK 就在安装目录的 <code class="inline">sdk</code> 下。</li>
+    <li><strong>页面跳转别用 <code class="inline">@ohos.router</code>。</strong>官方文档已把它标为"不推荐"，主推 <code class="inline">Navigation</code>。</li>
+    <li><strong>不是所有页面都要注册 <code class="inline">main_pages.json</code>。</strong>只有 <code class="inline">@Entry</code> 页需要；<code class="inline">NavDestination</code> 子页是普通组件，不用注册。</li>
+  </ol>
+
+  <h2>如实说明</h2>
+  <p>这四份代码写于本机尚未安装 DevEco Studio 和 SDK 的状态下，<strong>全部未经编译验证</strong>。写法遵循 ArkTS 规范（禁 any、对象字面量带类型、Kit 式导入），但首次 Sync 仍可能出现类型报错；报错原文直接决定改法，这部分只能等真机环境到位后逐条消。</p>
+
+</main>
+
+<footer class="wrap">
+  <p>鸿蒙学习记录 · 内容随课程推进更新 · 源码目录 <a href="source/">source/</a></p>
+</footer>
+
+</body>
+</html>

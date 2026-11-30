@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>03 · 打卡落盘与云端同步 | 鸿蒙学习记录</title>
+<meta name="description" content="Preferences 的 put 与 flush、HTTP 请求的超时与销毁、跨页刷新用写盘读盘，含五条验收与六个常见坑。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html" aria-current="page">03 落盘与网络</a>
+      <a href="lesson-4.html">04 卡片与打包</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>第 3 课：打卡落盘与云端同步</h1>
+  <p class="lead">目标只有一个：杀掉进程再打开，数据还在。附带把假列表换成网络数据。</p>
+
+  <div class="toc">
+    <a href="#perm">先加权限</a>
+    <a href="#files">改了什么</a>
+    <a href="#chains">三条主链路</a>
+    <a href="#code">关键代码</a>
+    <a href="#check">验收</a>
+    <a href="#pit">坑表</a>
+  </div>
+
+  <h2 id="perm">一、先加权限，不加必失败</h2>
+  <p>打开 <code class="inline">entry/src/main/module.json5</code>，在 <code class="inline">module</code> 对象里加数组：</p>
+  <pre><span class="cap">module.json5</span>{
+  "module": {
+    // ...原有配置保持不变...
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.INTERNET"
+      }
+    ]
+  }
+}</pre>
+  <p>这是 normal 级权限，声明即可、不弹窗。少了它，请求会报 2300007 或直接连接被拒。</p>
+
+  <h2 id="files">二、本课改了什么</h2>
+  <table>
+    <tr><th>文件</th><th>状态</th><th>说明</th></tr>
+    <tr><td><code class="inline">common/Store.ets</code></td><td>新增</td><td>Preferences 封装：初始化、读列表、写列表</td></tr>
+    <tr><td><code class="inline">common/RemoteLessons.ets</code></td><td>新增</td><td>HTTP 封装：请求、字段映射、超时、销毁</td></tr>
+    <tr><td><code class="inline">pages/Index.ets</code></td><td>重写</td><td>启动读盘、显示打卡态、同步按钮、失败兜底</td></tr>
+    <tr><td><code class="inline">pages/DetailPage.ets</code></td><td>重写</td><td>打卡写盘、写失败回滚、返回时触发首页刷新</td></tr>
+  </table>
+
+  <h2 id="chains">三、三条主链路</h2>
+  <pre><span class="cap">链路</span>① 落盘：toggle → 算出新 doneIds → saveDoneIds → put + flush
+                              ↓ 失败
+                         回滚界面状态
+
+② 刷新：返回 → stack.pop() → onPop 回调 → 首页 refreshDone() → 重新读盘
+
+③ 同步：点按钮 → syncing=true 转圈 → fetchLessons() → 成功替换列表
+                              ↓ 失败
+                         保留原列表 + 提示文字</pre>
+
+  <h3>为什么返回要重新读盘</h3>
+  <p>DetailPage 拿到的是 <code class="inline">doneIds</code> 的副本。它改副本，首页不会自动感知。用 <code class="inline">@Link</code> 做双向绑定也能实现，但跨页共享状态走"写盘 → 读盘"更稳，也不怕进程被杀。</p>
+
+  <h3>为什么必须 flush</h3>
+  <p><code class="inline">put()</code> 只写内存缓存，<code class="inline">flush()</code> 才落盘。少了这一步，调试时看着一切正常，一杀进程数据全丢。</p>
+
+  <h2 id="code">四、关键代码</h2>
+  <pre><span class="cap">common/Store.ets（节选）</span>import { preferences } from '@kit.ArkData'
+import { common } from '@kit.AbilityKit'
+
+const STORE_NAME = 'studyStore'
+const KEY_DONE = 'doneIds'
+
+export class Store {
+  private ctx: common.UIAbilityContext
+  private pref: preferences.Preferences | null = null
+
+  constructor(ctx: common.UIAbilityContext) {
+    this.ctx = ctx
+  }
+
+  async init(): Promise&lt;void&gt; {
+    this.pref = await preferences.getPreferences(this.ctx, { name: STORE_NAME })
+  }
+
+  async loadDoneIds(): Promise&lt;number[]&gt; {
+    const raw = await this.pref!.get(KEY_DONE, '[]') as string
+    return JSON.parse(raw) as number[]
+  }
+
+  async saveDoneIds(ids: number[]): Promise&lt;void&gt; {
+    await this.pref!.put(KEY_DONE, JSON.stringify(ids))
+    await this.pref!.flush()   // 关键：不 flush 就不落盘
+  }
+}</pre>
+
+  <pre><span class="cap">common/RemoteLessons.ets（节选）</span>import { http } from '@kit.NetworkKit'
+
+const ENDPOINT = 'https://jsonplaceholder.typicode.com/todos'
+
+export async function fetchLessons(): Promise&lt;StudyItem[]&gt; {
+  const req = http.createHttp()
+  try {
+    const resp = await req.request(ENDPOINT, {
+      method: http.RequestMethod.GET,
+      connectTimeout: 8000,
+      readTimeout: 8000
+    })
+    if (resp.responseCode !== 200) {
+      throw new Error('HTTP ' + resp.responseCode)
+    }
+    const arr = JSON.parse(resp.result as string) as Object[]
+    return arr.slice(0, 12).map((o, i) =&gt; {
+      const obj = o as Record&lt;string, Object&gt;
+      return {
+        id: Number(obj['id']) * 1000 + i,
+        title: '云端任务 ' + String(obj['id']),
+        chapter: '云端',
+        desc: String(obj['title']),
+        minutes: 30
+      } as StudyItem
+    })
+  } finally {
+    req.destroy()   // 必须：否则内存缓慢上涨
+  }
+}</pre>
+
+  <h2 id="check">五、验收五条</h2>
+  <ul class="check">
+    <li>进任意详情页点打卡 → 按钮与文案同时变</li>
+    <li><strong>彻底杀掉应用再重开</strong> → 首页那条仍显示已打卡（不过就是漏了 flush）</li>
+    <li>首页顶部「已完成 X / N」随之变化</li>
+    <li>点「云端同步」→ 转圈后列表变成 12 条云端任务，提示同步成功</li>
+    <li><strong>断网再点同步</strong> → 提示失败并保留本地数据，列表一条不变</li>
+  </ul>
+  <p>第 2 条和第 5 条是本课的核心。预览器下 preferences 与 http 的行为都不等同于真机，<strong>这两条必须真机验</strong>。</p>
+
+  <h2 id="pit">六、六个必踩的坑</h2>
+  <table>
+    <tr><th>现象</th><th>原因</th><th>处理</th></tr>
+    <tr><td>同步一直失败</td><td>预览器网络受限 / 没加 INTERNET 权限</td><td>真机验证；查 module.json5</td></tr>
+    <tr><td>重开数据没了</td><td>只 put 没 flush</td><td>补 <code class="inline">await flush()</code></td></tr>
+    <tr><td>报 401 参数错误</td><td>getPreferences 传了裸字符串</td><td>用 <code class="inline">{ name: 'xxx' }</code> 对象形式</td></tr>
+    <tr><td>首页数字不刷新</td><td>忘了 onPop 回调</td><td>pushPath 里补 onPop</td></tr>
+    <tr><td>内存缓慢上涨</td><td>createHttp 后没 destroy</td><td>放 finally 里销毁</td></tr>
+    <tr><td>getContext 类型报错</td><td>拿到的是普通 Context</td><td>转成 <code class="inline">common.UIAbilityContext</code></td></tr>
+  </table>
+
+  <p><a href="lesson-4.html">下一课：服务卡片与打包 →</a></p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+
+</body>
+</html>

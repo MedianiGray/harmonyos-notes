@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>04 · 服务卡片与打包 | 鸿蒙学习记录</title>
+<meta name="description" content="Form Kit 服务卡片的三条硬规矩、postCardAction 交互链路、调试签名与发布签名四步、.app 产物位置。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘与网络</a>
+      <a href="lesson-4.html" aria-current="page">04 卡片与打包</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>第 4 课：服务卡片与打包</h1>
+  <p class="lead">把「今日打卡进度」做成桌面卡片，再走一遍签名与打包，直到产出可上架的 .app。</p>
+
+  <div class="toc">
+    <a href="#gen">用向导生成</a>
+    <a href="#rules">三条硬规矩</a>
+    <a href="#flow">交互链路</a>
+    <a href="#sign">签名与打包</a>
+    <a href="#check">验收</a>
+    <a href="#pit">坑</a>
+  </div>
+
+  <h2 id="gen">一、别手写配置，用向导生成</h2>
+  <p>卡片配置字段多，且和 <code class="inline">module.json5</code> 强耦合，手写最容易错。正确顺序：</p>
+  <ol>
+    <li>右键 <code class="inline">entry</code> → <strong>New → Service Widget → Dynamic Widget</strong></li>
+    <li>Language 选 <strong>ArkTS</strong>，尺寸勾 <strong>2×2</strong>，默认尺寸也选 2×2 → Finish</li>
+    <li>向导生成三样东西，把本课对应文件内容覆盖进去</li>
+  </ol>
+  <table>
+    <tr><th>向导生成</th><th>本课文件</th></tr>
+    <tr><td><code class="inline">ets/entryformability/EntryFormAbility.ets</code></td><td>EntryFormAbility.ets</td></tr>
+    <tr><td><code class="inline">ets/widget/pages/WidgetCard.ets</code></td><td>WidgetCard.ets</td></tr>
+    <tr><td><code class="inline">resources/base/profile/form_config.json</code></td><td>form_config.json</td></tr>
+  </table>
+  <p><code class="inline">module.json5</code> 里的 <code class="inline">extensionAbilities</code> 向导会自动加好，不用手抄。</p>
+
+  <h2 id="rules">二、卡片这层的三条硬规矩</h2>
+
+  <h3>1. onAddForm 只能同步返回</h3>
+  <p>它返回 <code class="inline">FormBindingData</code> 是同步签名。在里面 <code class="inline">await preferences.getPreferences(...)</code>，拿回来的是空对象，卡片会显示 0%。所以卡片侧必须用同步 API：</p>
+  <pre><span class="cap">EntryFormAbility.ets（节选）</span>import { preferences } from '@kit.ArkData'
+import { formBindingData, formProvider, FormExtensionAbility } from '@kit.FormKit'
+
+const STORE_NAME = 'studyStore'
+const KEY_DONE = 'doneIds'
+
+function buildData(ctx: Context): Record&lt;string, Object&gt; {
+  const store = preferences.getPreferencesSync(ctx, { name: STORE_NAME })
+  const raw = store.getSync(KEY_DONE, '[]') as string
+  const done = (JSON.parse(raw) as number[]).length
+  const total = 4
+  return { doneText: `${done} / ${total}`, percent: `${Math.round(done / total * 100)}%` }
+}
+
+export default class EntryFormAbility extends FormExtensionAbility {
+  onAddForm(want: Want): formBindingData.FormBindingData {
+    return formBindingData.createFormBindingData(buildData(this.context))
+  }
+}</pre>
+
+  <h3>2. 数据不是"传进去"，是"绑上去"</h3>
+  <p><code class="inline">createFormBindingData({ 'doneText': '2 / 4' })</code> 里的 key，对应卡片里 <code class="inline">@LocalStorageProp('doneText')</code> 的变量名。<strong>键名写错不报错，只静默显示默认值</strong>，这是最难查的一类问题。</p>
+
+  <h3>3. 卡片 UI 是 ArkUI 的阉割版</h3>
+  <ul>
+    <li>不支持 <code class="inline">setTimeout</code></li>
+    <li>不支持极速预览、断点调试、Hot Reload</li>
+    <li>不支持左右滑动的控件（防手势冲突）</li>
+    <li>只支持声明式范式的部分组件与属性</li>
+  </ul>
+  <p>所以卡片里避开 <code class="inline">Progress</code> 和 <code class="inline">Blank</code>，改用 <code class="inline">Stack</code> 叠两条 <code class="inline">Row</code> 画进度条，用 <code class="inline">justifyContent(FlexAlign.SpaceBetween)</code> 代替 <code class="inline">Blank</code>。</p>
+
+  <pre><span class="cap">WidgetCard.ets（节选）</span>@Entry
+@Component
+struct WidgetCard {
+  @LocalStorageProp('doneText') doneText: string = '0 / 4'
+  @LocalStorageProp('percent') percent: string = '0%'
+
+  build() {
+    Column({ space: 8 }) {
+      Text('学习打卡').fontSize(13).fontColor('#6f6f78')
+      Text(this.doneText).fontSize(20).fontWeight(FontWeight.Medium)
+
+      Stack({ alignContent: Alignment.Start }) {
+        Row().width('100%').height(6).backgroundColor('#eceff5').borderRadius(3)
+        Row().width(this.percent).height(6).backgroundColor('#0a59f7').borderRadius(3)
+      }
+
+      Row() {
+        Button('刷新').fontSize(12).height(28)
+          .postCardAction({ action: 'message', params: { msg: 'refresh' } })
+        Button('打开').fontSize(12).height(28)
+          .postCardAction({ action: 'router', abilityName: 'EntryAbility' })
+      }.justifyContent(FlexAlign.SpaceBetween).width('100%')
+    }.padding(12).width('100%').height('100%')
+  }
+}</pre>
+
+  <h2 id="flow">三、交互链路</h2>
+  <pre><span class="cap">链路</span>卡片点「刷新」
+   └→ postCardAction({ action:'message', params:{ msg:'refresh' } })
+        └→ EntryFormAbility.onFormEvent(formId, message)
+             └→ buildData() 重读盘 → formProvider.updateForm(formId, data)
+                  └→ 卡片 LocalStorageProp 收到新值 → 重绘</pre>
+  <p>「打开」走 <code class="inline">action: 'router'</code>，直接拉起 EntryAbility，不需要额外写 Want 参数。</p>
+
+  <h2 id="sign">四、签名与打包</h2>
+
+  <h3>调试签名（自己真机跑）</h3>
+  <p><code class="inline">文件 → 项目结构 → 签名配置</code>，勾<strong>自动生成签名</strong>。DevEco 走华为账号自动签好，直接 Run。</p>
+
+  <h3>发布签名（上架用，四步）</h3>
+  <ol>
+    <li><strong>生成密钥与 CSR</strong>：<code class="inline">构建 → 生成密钥和证书请求文件</code>。填 p12 文件名、路径、密码（8 位以上，含大小写/数字/符号中两类）、密钥别名。产物是 <code class="inline">.p12</code> + <code class="inline">.csr</code> + <code class="inline">material</code> 文件夹——material 丢了，p12 基本等于废了，务必一起备份。</li>
+    <li><strong>AGC 申请证书与 Profile</strong>：创建应用 → 申请发布证书拿 <code class="inline">.cer</code> → 申请发布 Profile 拿 <code class="inline">.p7b</code>。Profile 绑定了包名、证书、权限列表。</li>
+    <li><strong>配置签名</strong>：填 Keystore、密码、别名、Key Password、Profile、Certpath，点生成签名文件。发布签名<strong>只能打包，不能 Run 调试</strong>。</li>
+    <li><strong>打包</strong>：<code class="inline">Build → Build APP(s)</code>。不指定构建模式时 APP 包默认 Release，直接符合上架要求，产物在 <code class="inline">build/outputs/default</code>。</li>
+  </ol>
+  <p>上架时传 <code class="inline">.app</code>；<code class="inline">.hap</code> 是模块包，不是上架包。</p>
+
+  <h2 id="check">五、验收四条</h2>
+  <ul class="check">
+    <li>桌面长按 → 服务卡片 → 找到「学习打卡」拖到桌面，显示 X / 4 与百分比</li>
+    <li>应用里打卡两三条，回桌面点「刷新」→ 数字与进度条同步变化</li>
+    <li>点「打开」→ 拉起应用首页</li>
+    <li>卡片删除再添加 → 仍能正确读数（说明是读盘不是缓存）</li>
+  </ul>
+  <p><strong>预览器看不了卡片</strong>，这一课必须真机或模拟器。</p>
+
+  <h2 id="pit">六、三个必须知道的坑</h2>
+  <table>
+    <tr><th>坑</th><th>说明</th><th>处理</th></tr>
+    <tr><td>TOTAL 写死 4</td><td>第 3 课同步会把列表换成 12 条，百分比就失真</td><td>把 total 也存进 preferences，卡片读盘取</td></tr>
+    <tr><td>五元组一改就消失</td><td>bundleName / moduleName / abilityName / formName / formDimension 任一变化，系统认为是另一张卡</td><td>开发期定好名字，改名前先删卡片</td></tr>
+    <tr><td>isDefault 只能一张</td><td>一个应用上架时只允许一张默认卡片</td><td>只给主力卡片配 true</td></tr>
+  </table>
+
+  <p><a href="index.html">← 回到目录</a></p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+
+</body>
+</html>

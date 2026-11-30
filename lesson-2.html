@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>02 · Navigation 多页应用 | 鸿蒙学习记录</title>
+<meta name="description" content="用 Navigation + NavPathStack 实现带数据的页面跳转与返回，含路由三要素、数据流向与四条验收。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html" aria-current="page">02 多页</a>
+      <a href="lesson-3.html">03 落盘与网络</a>
+      <a href="lesson-4.html">04 卡片与打包</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>第 2 课：Navigation 多页应用</h1>
+  <p class="lead">一个列表，点进去看详情，再退回来——首页的状态不能丢。这一课把"页面栈"这件事讲透。</p>
+
+  <div class="toc">
+    <a href="#why">为什么不用 router</a>
+    <a href="#parts">路由三要素</a>
+    <a href="#flow">数据怎么流</a>
+    <a href="#code">关键代码</a>
+    <a href="#check">验收</a>
+  </div>
+
+  <h2 id="why">一、为什么不用 <code class="inline">@ohos.router</code></h2>
+  <p>官方文档已经把「页面路由（@ohos.router）」标注为<strong>不推荐</strong>，主推 <code class="inline">Navigation</code>。理由不是风格偏好，而是三个实际差别：</p>
+  <ul>
+    <li>Navigation 支持更完整的页面栈操作与生命周期回调；</li>
+    <li>一次开发多端部署时表现更稳；</li>
+    <li><strong>子页不用注册</strong>。<code class="inline">Router</code> 时代每个页面都要写进 <code class="inline">main_pages.json</code>，Navigation 里 <code class="inline">NavDestination</code> 只是普通组件。</li>
+  </ul>
+
+  <h2 id="parts">二、路由三要素</h2>
+  <table>
+    <tr><th>角色</th><th>位置</th><th>作用</th></tr>
+    <tr><td><code class="inline">NavPathStack</code></td><td>Index 里的 <code class="inline">pageStack</code></td><td>应用级页面栈，一个栈管所有跳转</td></tr>
+    <tr><td><code class="inline">pushPath</code></td><td>列表项的 <code class="inline">.onClick</code></td><td>入栈，<code class="inline">{ name, param }</code> 把数据带过去</td></tr>
+    <tr><td><code class="inline">navDestination</code></td><td><code class="inline">Navigation().navDestination(this.PageMap)</code></td><td>声明"名字 → 子页"的映射表</td></tr>
+    <tr><td><code class="inline">NavDestination</code></td><td>DetailPage 的根容器</td><td>子页容器，自带标题栏与返回按钮</td></tr>
+  </table>
+
+  <h2 id="flow">三、数据怎么流</h2>
+  <pre><span class="cap">流向</span>去：items → pushPath({ name:'detail', param: it }) → PageMap(name, param) → DetailPage({ item: param })
+回：stack.pop() → 栈顶移除 → 回到首页，首页状态不丢</pre>
+  <p>要点在于：<strong>param 是值传递</strong>。子页拿到的是副本，子页里改它，首页不会自动感知。这一点在第 3 课会变成"写盘—读盘"的设计理由。</p>
+
+  <h2 id="code">四、关键代码</h2>
+
+  <p>数据模型，首页和详情页共用：</p>
+  <pre><span class="cap">model/StudyItem.ets</span>export interface StudyItem {
+  id: number
+  title: string
+  chapter: string
+  desc: string
+  minutes: number
+}</pre>
+
+  <p>首页声明栈与映射表，点击时入栈：</p>
+  <pre><span class="cap">pages/Index.ets（节选）</span>@Entry
+@Component
+struct Index {
+  pageStack: NavPathStack = new NavPathStack()
+
+  @Builder
+  PageMap(name: string, param: object) {
+    if (name === 'detail') {
+      DetailPage({ item: param as StudyItem, stack: this.pageStack })
+    }
+  }
+
+  build() {
+    Navigation(this.pageStack) {
+      List({ space: 12 }) {
+        ForEach(this.items, (it: StudyItem) =&gt; {
+          ListItem() {
+            Column({ space: 4 }) {
+              Text(it.title).fontSize(17).fontWeight(FontWeight.Medium)
+              Text(it.chapter + ' · ' + it.minutes + ' 分钟')
+                .fontSize(13).fontColor('#6f6f78')
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
+            .padding(14)
+            .backgroundColor('#fff')
+            .borderRadius(12)
+            .onClick(() =&gt; {
+              this.pageStack.pushPath({ name: 'detail', param: it })
+            })
+          }
+        }, (it: StudyItem) =&gt; it.id.toString())
+      }
+    }
+    .navDestination(this.PageMap)
+    .title('鸿蒙学习打卡')
+    .mode(NavigationMode.Stack)
+  }
+}</pre>
+
+  <p>子页用 <code class="inline">NavDestination</code> 包住内容，返回就是 <code class="inline">pop</code>：</p>
+  <pre><span class="cap">pages/DetailPage.ets（节选）</span>@Component
+struct DetailPage {
+  item: StudyItem = { id: 0, title: '', chapter: '', desc: '', minutes: 0 }
+  stack: NavPathStack = new NavPathStack()
+  @State done: boolean = false
+
+  build() {
+    NavDestination() {
+      Column({ space: 16 }) {
+        Text(this.item.desc).fontSize(15).lineHeight(26)
+        Button(this.done ? '取消打卡' : '标记已打卡')
+          .onClick(() =&gt; { this.done = !this.done })
+      }
+      .padding(20)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .title(this.item.title)
+  }
+}</pre>
+  <p class="kbd">兼容性：Navigation 从 API 9 可用，NavPathStack 从 API 10 起。</p>
+
+  <h2 id="check">五、验收四条</h2>
+  <ul class="check">
+    <li>首页看到 4 条任务，能滚动不卡</li>
+    <li>点「ArkTS 语言基础」→ 详情页标题栏显示该任务名，正文是对应描述</li>
+    <li>点「标记已打卡」→ 文案与按钮同时变化，返回首页后首页数据不受影响（说明状态只在子页生效）</li>
+    <li>点返回键或标题栏返回 → 回到首页，列表位置和内容都还在</li>
+  </ul>
+  <p>第 3 条最容易被误判成 bug，它其实是 <code class="inline">@State</code> 作用域的正常表现——数据没有共享，只是各管各的。</p>
+
+  <p><a href="lesson-3.html">下一课：打卡落盘与云端同步 →</a></p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+
+</body>
+</html>
