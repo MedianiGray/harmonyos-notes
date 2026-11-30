@@ -68,7 +68,7 @@
 }</pre>
 
   <p>首页声明栈与映射表，点击时入栈：</p>
-  <pre><span class="cap">pages/Index.ets（节选）</span>@Entry
+  <pre><span class="cap">第 2 课版 Index.ets（节选）</span>@Entry
 @Component
 struct Index {
   pageStack: NavPathStack = new NavPathStack()
@@ -109,7 +109,7 @@ struct Index {
 }</pre>
 
   <p>子页用 <code class="inline">NavDestination</code> 包住内容，返回就是 <code class="inline">pop</code>：</p>
-  <pre><span class="cap">pages/DetailPage.ets（节选）</span>@Component
+  <pre><span class="cap">第 2 课版 DetailPage.ets（节选）</span>@Component
 struct DetailPage {
   item: StudyItem = { id: 0, title: '', chapter: '', desc: '', minutes: 0 }
   stack: NavPathStack = new NavPathStack()
@@ -128,6 +128,9 @@ struct DetailPage {
     .title(this.item.title)
   }
 }</pre>
+  <div class="note">
+    上面两段是<strong>第 2 课当时的版本</strong>，只为讲清路由。第 3 课为了让打卡状态落盘，又给这两页加了 <code class="inline">store</code> 与 <code class="inline">doneIds</code> 两个入参——<a href="source/">source/</a> 里放的是第 3 课重写后的完整文件，两边不一致时以 source 为准。
+  </div>
   <p class="kbd">兼容性：Navigation 从 API 9 可用，NavPathStack 从 API 10 起。</p>
 
   <h2 id="check">五、验收四条</h2>

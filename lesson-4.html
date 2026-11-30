@@ -54,23 +54,44 @@
 
   <h3>1. onAddForm 只能同步返回</h3>
   <p>它返回 <code class="inline">FormBindingData</code> 是同步签名。在里面 <code class="inline">await preferences.getPreferences(...)</code>，拿回来的是空对象，卡片会显示 0%。所以卡片侧必须用同步 API：</p>
-  <pre><span class="cap">EntryFormAbility.ets（节选）</span>import { preferences } from '@kit.ArkData'
-import { formBindingData, formProvider, FormExtensionAbility } from '@kit.FormKit'
+  <pre><span class="cap">EntryFormAbility.ets（节选）</span>import { Want } from '@kit.AbilityKit'
+import { formBindingData, FormExtensionAbility, formProvider } from '@kit.FormKit'
+import { preferences } from '@kit.ArkData'
 
-const STORE_NAME = 'studyStore'
-const KEY_DONE = 'doneIds'
-
-function buildData(ctx: Context): Record&lt;string, Object&gt; {
-  const store = preferences.getPreferencesSync(ctx, { name: STORE_NAME })
-  const raw = store.getSync(KEY_DONE, '[]') as string
-  const done = (JSON.parse(raw) as number[]).length
-  const total = 4
-  return { doneText: `${done} / ${total}`, percent: `${Math.round(done / total * 100)}%` }
-}
+const STORE_NAME: string = 'studyStore'
+const KEY_DONE: string = 'doneIds'
+const TOTAL: number = 4   // 写死的，同步云端列表后会失真
 
 export default class EntryFormAbility extends FormExtensionAbility {
   onAddForm(want: Want): formBindingData.FormBindingData {
-    return formBindingData.createFormBindingData(buildData(this.context))
+    return this.buildData()
+  }
+
+  onFormEvent(formId: string, message: string): void {
+    if (message.indexOf('refresh') &gt;= 0) {
+      formProvider.updateForm(formId, this.buildData()).catch((err: Error) =&gt; {
+        console.error('updateForm failed: ' + JSON.stringify(err))
+      })
+    }
+  }
+
+  // 全同步：onAddForm 只能同步返回，用 await 会拿到空值
+  buildData(): formBindingData.FormBindingData {
+    let doneCount: number = 0
+    try {
+      const store = preferences.getPreferencesSync(this.context, { name: STORE_NAME })
+      const raw: string = store.getSync(KEY_DONE, '[]') as string
+      const ids: number[] = JSON.parse(raw) as number[]
+      doneCount = ids.length
+    } catch (e) {
+      doneCount = 0
+    }
+    const percent: number = TOTAL &gt; 0 ? Math.round(doneCount * 100 / TOTAL) : 0
+    const data: Record&lt;string, Object&gt; = {
+      'doneText': doneCount + ' / ' + TOTAL,
+      'percent': percent
+    }
+    return formBindingData.createFormBindingData(data)
   }
 }</pre>
 
@@ -90,27 +111,38 @@ export default class EntryFormAbility extends FormExtensionAbility {
 @Component
 struct WidgetCard {
   @LocalStorageProp('doneText') doneText: string = '0 / 4'
-  @LocalStorageProp('percent') percent: string = '0%'
+  @LocalStorageProp('percent') percent: number = 0
 
   build() {
-    Column({ space: 8 }) {
-      Text('学习打卡').fontSize(13).fontColor('#6f6f78')
-      Text(this.doneText).fontSize(20).fontWeight(FontWeight.Medium)
+    Column() {
+      Row() {
+        Text('今日打卡').fontSize(12).fontColor('#6B7280')
+        Text(this.doneText).fontSize(12).fontColor('#2A6399')
+      }.width('100%').justifyContent(FlexAlign.SpaceBetween)
+
+      Text(this.percent + '%').fontSize(30).fontWeight(FontWeight.Bold)
 
       Stack({ alignContent: Alignment.Start }) {
-        Row().width('100%').height(6).backgroundColor('#eceff5').borderRadius(3)
-        Row().width(this.percent).height(6).backgroundColor('#0a59f7').borderRadius(3)
-      }
+        Row().width('100%').height(6).backgroundColor('#E4E3DD').borderRadius(3)
+        Row().width(this.percent + '%').height(6).backgroundColor('#4A90D9').borderRadius(3)
+      }.width('100%')
 
-      Row() {
-        Button('刷新').fontSize(12).height(28)
-          .postCardAction({ action: 'message', params: { msg: 'refresh' } })
-        Button('打开').fontSize(12).height(28)
-          .postCardAction({ action: 'router', abilityName: 'EntryAbility' })
-      }.justifyContent(FlexAlign.SpaceBetween).width('100%')
-    }.padding(12).width('100%').height('100%')
+      Row({ space: 8 }) {
+        Button('刷新').fontSize(12).height(32).layoutWeight(1)
+          .onClick(() =&gt; {
+            postCardAction(this, { action: 'message', params: { msg: 'refresh' } })
+          })
+        Button('打开').fontSize(12).height(32).layoutWeight(1)
+          .onClick(() =&gt; {
+            postCardAction(this, { action: 'router', abilityName: 'EntryAbility' })
+          })
+      }.width('100%')
+    }
+    .width('100%').height('100%').padding(14)
+    .alignItems(HorizontalAlign.Start)
   }
 }</pre>
+  <p class="kbd">完整文件见 <a href="source/WidgetCard.ets">source/WidgetCard.ets</a>。注意按钮是 <code class="inline">.onClick</code> 里调 <code class="inline">postCardAction(this, ...)</code>，不是链式写法。</p>
 
   <h2 id="flow">三、交互链路</h2>
   <pre><span class="cap">链路</span>卡片点「刷新」

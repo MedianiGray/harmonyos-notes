@@ -79,61 +79,77 @@
   <pre><span class="cap">common/Store.ets（节选）</span>import { preferences } from '@kit.ArkData'
 import { common } from '@kit.AbilityKit'
 
-const STORE_NAME = 'studyStore'
-const KEY_DONE = 'doneIds'
+const STORE_NAME: string = 'studyStore'
+const KEY_DONE: string = 'doneIds'
 
 export class Store {
-  private ctx: common.UIAbilityContext
-  private pref: preferences.Preferences | null = null
+  private store: preferences.Preferences | null = null
 
-  constructor(ctx: common.UIAbilityContext) {
-    this.ctx = ctx
-  }
-
-  async init(): Promise&lt;void&gt; {
-    this.pref = await preferences.getPreferences(this.ctx, { name: STORE_NAME })
+  async init(context: common.UIAbilityContext): Promise&lt;void&gt; {
+    this.store = await preferences.getPreferences(context, { name: STORE_NAME })
   }
 
   async loadDoneIds(): Promise&lt;number[]&gt; {
-    const raw = await this.pref!.get(KEY_DONE, '[]') as string
-    return JSON.parse(raw) as number[]
+    if (this.store === null) {
+      return []
+    }
+    const raw: string = await this.store.get(KEY_DONE, '[]') as string
+    try {
+      return JSON.parse(raw) as number[]
+    } catch (e) {
+      return []   // 数据被写坏时不炸，降级为空
+    }
   }
 
   async saveDoneIds(ids: number[]): Promise&lt;void&gt; {
-    await this.pref!.put(KEY_DONE, JSON.stringify(ids))
-    await this.pref!.flush()   // 关键：不 flush 就不落盘
+    if (this.store === null) {
+      return
+    }
+    await this.store.put(KEY_DONE, JSON.stringify(ids))
+    await this.store.flush()   // 关键：不 flush 只写内存，杀进程就丢
   }
 }</pre>
 
   <pre><span class="cap">common/RemoteLessons.ets（节选）</span>import { http } from '@kit.NetworkKit'
 
-const ENDPOINT = 'https://jsonplaceholder.typicode.com/todos'
+export interface RemoteLesson {
+  id: number
+  title: string
+  minutes: number
+}
 
-export async function fetchLessons(): Promise&lt;StudyItem[]&gt; {
-  const req = http.createHttp()
+const ENDPOINT: string = 'https://jsonplaceholder.typicode.com/todos'
+
+export async function fetchLessons(): Promise&lt;RemoteLesson[]&gt; {
+  const req: http.HttpRequest = http.createHttp()
   try {
-    const resp = await req.request(ENDPOINT, {
+    const resp: http.HttpResponse = await req.request(ENDPOINT, {
       method: http.RequestMethod.GET,
-      connectTimeout: 8000,
-      readTimeout: 8000
+      expectDataType: http.HttpDataType.STRING,
+      connectTimeout: 10000,
+      readTimeout: 10000
     })
-    if (resp.responseCode !== 200) {
+
+    if (resp.responseCode !== http.ResponseCode.OK) {
       throw new Error('HTTP ' + resp.responseCode)
     }
-    const arr = JSON.parse(resp.result as string) as Object[]
-    return arr.slice(0, 12).map((o, i) =&gt; {
-      const obj = o as Record&lt;string, Object&gt;
-      return {
-        id: Number(obj['id']) * 1000 + i,
-        title: '云端任务 ' + String(obj['id']),
-        chapter: '云端',
-        desc: String(obj['title']),
-        minutes: 30
-      } as StudyItem
-    })
+
+    const raw: TodoItem[] = JSON.parse(resp.result as string) as TodoItem[]
+    const out: RemoteLesson[] = []
+    const limit: number = raw.length &gt; 12 ? 12 : raw.length
+    for (let i = 0; i &lt; limit; i++) {
+      out.push({ id: raw[i].id, title: raw[i].title, minutes: 30 })
+    }
+    return out
   } finally {
-    req.destroy()   // 必须：否则内存缓慢上涨
+    req.destroy()   // 必须：否则连接不释放、内存缓慢上涨
   }
+}
+
+interface TodoItem {
+  id: number
+  title: string
+  completed: boolean
 }</pre>
 
   <h2 id="check">五、验收五条</h2>
