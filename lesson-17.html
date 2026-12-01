@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>17 · 存储 mock：数据链路的运行级守门 | 鸿蒙学习记录</title>
+<meta name="description" content="给 ArkData 造替身，把写入、读取、重开、Preferences 迁移、事务回滚、降级、查询失败七条数据链路在设备外跑成闭环。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html" aria-current="page">17 存储 mock</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>存储 mock：数据链路的运行级守门</h1>
+  <p class="lead">第 16 课给网络侧装上了运行级测试，本地存储还裸着。Store 是整个应用的地基——<strong>写入、迁移、回滚、降级任何一处悄悄坏掉，上面所有页面都会读到错数据而不自知</strong>。这一课给 <code>@kit.ArkData</code> 造替身，把七条数据链路在设备外跑成闭环。</p>
+
+  <div class="meta">
+    <span class="chip ok">七条链路 · 10 条断言全 PASS</span>
+    <span class="chip ok">替身按库名持久化，跨实例存活</span>
+    <span class="chip warn">不解析真实 SQL，只实现用到的语义</span>
+  </div>
+
+  <h2 id="backing">一、替身的底座：一块按库名共享的「假磁盘」</h2>
+  <p>真实设备上 RDB 的数据写在磁盘里，应用杀掉重开还在。替身要模拟这个，就不能把行存在 Store 实例里——否则「重开」永远看到空库。做法是在 mock 模块里维护一个按库名共享的 Map：<code>rdbDisk</code> 装关系库的行，<code>prefDisk</code> 装 Preferences 的键值。<strong>FakeRdbStore 实例换了多少个，背后的 Map 只有一份</strong>，这才让「杀进程重开」这条用例有意义。</p>
+
+  <h2 id="semantics">二、实现哪些语义：只做 Store 真用到的</h2>
+  <table>
+    <tr><th>能力</th><th>替身怎么实现</th></tr>
+    <tr><td>建表/改表/删表</td><td>识别固定 SQL 前缀：CREATE/ALTER 标记通过，DELETE 清空行；不做 SQL 解析</td></tr>
+    <tr><td>事务</td><td>begin 时对行做快照，commit 丢弃快照，rollBack 用快照整份还原</td></tr>
+    <tr><td>冲突策略</td><td>IGNORE：已存在直接返回 -1 不动数据；REPLACE：覆盖旧行</td></tr>
+    <tr><td>查询</td><td>行键排序后交给假 ResultSet（goToNextRow/getLong/close）</td></tr>
+    <tr><td>故障注入</td><td>三个测试钩子：getRdbStore 拒绝、指定 id 插入抛错、查询抛错</td></tr>
+  </table>
+  <p>刻意不做通用 SQL 引擎：Store 里的 SQL 是固定字符串，造一个解析器纯属过度工程，而且<strong>测的是 Store 的行为，不是替身的能力</strong>。</p>
+
+  <h2 id="paths">三、七条链路，每条都是真实事故形态</h2>
+  <table>
+    <tr><th>链路</th><th>编排</th><th>判据</th></tr>
+    <tr><td>写入再读</td><td>新库 v0→v2，save [1,2,3]</td><td>load 完全一致</td></tr>
+    <tr><td>重开</td><td>新 Store 实例 init</td><td>数据原样还在</td></tr>
+    <tr><td>Preferences 迁移</td><td>pref 预置旧数组与标记 0</td><td>行迁入、标记写 1、<strong>第二次 init 不重复迁</strong></td></tr>
+    <tr><td>事务回滚</td><td>id=2 插入注入失败</td><td>抛错且整表为空，不留半截</td></tr>
+    <tr><td>RDB 降级</td><td>getRdbStore 拒绝</td><td>退回 Preferences，读写照常</td></tr>
+    <tr><td>查询失败</td><td>querySql 抛错</td><td>返回空数组而不是崩</td></tr>
+    <tr><td>全量覆盖</td><td>连存两次不同数组</td><td>第二次替换整表，旧行不残留</td></tr>
+  </table>
+  <p>实测 <strong>10 PASS · 0 FAIL</strong>。过程中自己也踩了两个测试设计的坑，都如实修了：查询失败用例最初跑在降级 Store 上（rdb 为 null，钩子根本不经过），改为在健康 rdb 上注入；故障注入是全局开关，用例之间必须显式复位，否则下一条用例被上一条的钩子污染。</p>
+
+  <h2 id="why">四、这道门守住了什么</h2>
+  <ul>
+    <li><strong>迁移只跑一次</strong>是数据安全的核心：重复迁移在 IGNORE 下不报错，但会掩盖逻辑错误；有断言盯着标记位。</li>
+    <li><strong>回滚的快照语义</strong>以前只在代码评审里看过，现在是可执行的事实。</li>
+    <li><strong>降级路径</strong>在真机上几乎无法主动制造，mock 让它每次回归都被走一遍。</li>
+  </ul>
+
+  <h2 id="limit">五、边界</h2>
+  <ul>
+    <li>替身不执行真实 SQL，SQL 语法错误、索引、约束触发等数据库引擎行为测不到。</li>
+    <li>并发写入、多事务隔离没有模拟，单进程 async 模型下也复现不了真实竞争。</li>
+    <li>Preferences 与 RDB 的真实磁盘格式、容量与损坏恢复未覆盖。</li>
+    <li>无真机：替身通过不代表系统 RDB 上行为一致，真机仍是最终验收。</li>
+  </ul>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
