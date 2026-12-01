@@ -2,24 +2,15 @@ import { notificationManager } from '@kit.NotificationKit';
 import { reminderAgentManager, backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { common, wantAgent } from '@kit.AbilityKit';
 import { WantAgent } from '@kit.AbilityKit';
+import { nextTriggerDelay } from '../logic/ReminderLogic';
 
 // 打卡提醒与后台任务：权限、发布、取消、超时自停，全部走系统 API，不自己造轮子
+// 纯算法在 logic/ReminderLogic，这里转出保持既有 import 不破
+export { nextTriggerDelay };
 
 export interface ReminderBrief {
   hour: number;
   minute: number;
-}
-
-// 距下一次触发还有多少毫秒：当天已过就顺延 24 小时，边界不返回 0
-// 纯函数，方便脱离设备做等价测试
-export function nextTriggerDelay(hour: number, minute: number, nowMs: number): number {
-  const target: Date = new Date(nowMs);
-  target.setHours(hour, minute, 0, 0);
-  let delta: number = target.getTime() - nowMs;
-  if (delta <= 0) {
-    delta = delta + 24 * 3600 * 1000;
-  }
-  return delta;
 }
 
 // 通知总开关：没授权时 publishReminder 会抛 1700001，必须先问

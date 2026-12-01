@@ -23,7 +23,7 @@ export STRUCTS
 
 # 2) 按真实工程目录降级成 .ts
 rm -rf "$HERE/src"
-mkdir -p "$HERE/src/model" "$HERE/src/common" "$HERE/src/pages" "$HERE/src/entryformability" "$HERE/src/widget/pages"
+mkdir -p "$HERE/src/model" "$HERE/src/common" "$HERE/src/pages" "$HERE/src/entryformability" "$HERE/src/widget/pages" "$HERE/src/logic"
 place() { [ -f "$SRC/$1.ets" ] && node "$HERE/convert.mjs" "$SRC/$1.ets" "$HERE/src/$(dirname "$2")" >/dev/null; }
 place StudyItem model/StudyItem
 place Store common/Store
@@ -33,6 +33,9 @@ place CloudClient common/CloudClient
 place SessionsPage pages/SessionsPage
 place LoginPage pages/LoginPage
 place Reminder common/Reminder
+for lf in VersionRule ReminderLogic ProgressLogic; do
+  node "$HERE/convert.mjs" "$SRC/logic/$lf.ets" "$HERE/src/logic" >/dev/null
+done
 place ReminderPage pages/ReminderPage
 place Index pages/Index
 place AgcCloud common/AgcCloud
@@ -51,6 +54,9 @@ place WidgetCard widget/pages/WidgetCard
   printf "export * from './common/CloudClient';\n"
   printf "export * from './common/AgcCloud';\n"
   printf "export * from './common/Reminder';\n"
+  printf "export * from './logic/VersionRule';\n"
+  printf "export * from './logic/ReminderLogic';\n"
+  printf "export * from './logic/ProgressLogic';\n"
 } > "$HERE/src/libcommon.ts"
 
 # 3) 跑检查

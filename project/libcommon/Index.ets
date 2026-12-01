@@ -6,3 +6,6 @@ export * from './src/main/ets/common/RemoteLessons';
 export * from './src/main/ets/common/CloudClient';
 export * from './src/main/ets/common/AgcCloud';
 export * from './src/main/ets/common/Reminder';
+export * from './src/main/ets/logic/VersionRule';
+export * from './src/main/ets/logic/ReminderLogic';
+export * from './src/main/ets/logic/ProgressLogic';

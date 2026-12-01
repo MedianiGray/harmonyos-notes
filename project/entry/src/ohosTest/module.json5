@@ -1,0 +1,24 @@
+{
+  "module": {
+    "name": "entry_test",
+    "type": "feature",
+    "description": "$string:module_test_desc",
+    "mainElement": "OpenHarmonyTestRunner",
+    "deviceTypes": [
+      "default",
+      "tablet"
+    ],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "pages": "$profile:test_pages",
+    "abilities": [
+      {
+        "name": "OpenHarmonyTestRunner",
+        "srcEntry": "./ets/testrunner/OpenHarmonyTestRunner.ets",
+        "description": "$string:OpenHarmonyTestRunner_desc",
+        "type": "test",
+        "exported": true
+      }
+    ]
+  }
+}

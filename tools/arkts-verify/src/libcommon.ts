@@ -5,3 +5,6 @@ export * from './common/RemoteLessons';
 export * from './common/CloudClient';
 export * from './common/AgcCloud';
 export * from './common/Reminder';
+export * from './logic/VersionRule';
+export * from './logic/ReminderLogic';
+export * from './logic/ProgressLogic';

@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-01T13:23:38+08:00",
+  "generatedAt": "2026-12-01T13:37:12+08:00",
   "artifacts": [
     {
       "file": "entry-default-unsigned-1.0.1.hap",
-      "bytes": 3614292,
-      "sha256": "ed4e59b3d02151f9b961ae084e0bd9de1f9be6727804bf66f1cb28d7f9796c72",
+      "bytes": 3620338,
+      "sha256": "54f7fb547a70dddba29404bf702e39492e32a45b3d6996c68718e2ec40077100",
       "bundleName": "com.medianigray.harmonylearn",
       "versionName": "1.0.1",
       "versionCode": 1000100,
@@ -27,8 +27,8 @@
     },
     {
       "file": "harmony-learn-1.0.1-signed.hap",
-      "bytes": 3684859,
-      "sha256": "bb33d3500019b4d737bc4fa5506bd5677fa7cf6d75f5c3fa5bfa6624b40992ae",
+      "bytes": 3693816,
+      "sha256": "79e4d0efb15436fad8e08a9c6b8ba54f10b06b96c628fbb398282af2ce8bffca",
       "bundleName": "com.medianigray.harmonylearn",
       "versionName": "1.0.1",
       "versionCode": 1000100,

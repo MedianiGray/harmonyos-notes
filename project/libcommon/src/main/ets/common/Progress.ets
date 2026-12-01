@@ -1,4 +1,5 @@
 import { StudyItem } from '../model/StudyItem';
+import { makeDoneFlag, countDone } from '../logic/ProgressLogic';
 
 // 某一章的学习进度
 export interface ChapterStat {
@@ -9,8 +10,9 @@ export interface ChapterStat {
 }
 
 // 按章节聚合：每章共几节、已完成几节、完成率
-// 不用 Map，全部走数组，避免 ArkTS 里 Map/Set 的额外约束
+// 不用 Map，全程数组，避免 ArkTS 里 Map/Set 的额外约束
 export function chapterStats(items: StudyItem[], doneIds: number[]): ChapterStat[] {
+  const doneFlag: boolean[] = makeDoneFlag(doneIds);
   const chapters: string[] = [];
   const totals: number[] = [];
   const dones: number[] = [];
@@ -31,7 +33,8 @@ export function chapterStats(items: StudyItem[], doneIds: number[]): ChapterStat
       idx = chapters.length - 1;
     }
     totals[idx] = totals[idx] + 1;
-    if (doneIds.indexOf(items[i].id) >= 0) {
+    const id: number = items[i].id;
+    if (id >= 0 && id < doneFlag.length && doneFlag[id]) {
       dones[idx] = dones[idx] + 1;
     }
   }
@@ -53,11 +56,11 @@ export function overallPercent(items: StudyItem[], doneIds: number[]): number {
   if (items.length === 0) {
     return 0;
   }
-  let d: number = 0;
+  const doneFlag: boolean[] = makeDoneFlag(doneIds);
+  const ids: number[] = [];
   for (let i = 0; i < items.length; i++) {
-    if (doneIds.indexOf(items[i].id) >= 0) {
-      d = d + 1;
-    }
+    ids.push(items[i].id);
   }
+  const d: number = countDone(ids, doneFlag);
   return Math.round(d * 100 / items.length);
 }

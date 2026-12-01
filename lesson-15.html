@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>15 · 单测：Hypium 与本地双通道 | 鸿蒙学习记录</title>
+<meta name="description" content="把纯逻辑剥成 logic 层，设备上用 Hypium 跑 15 条用例，设备外用 Node 编译真实源文件跑同一批；测试倒逼分层，也抓出一条写错的断言。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html" aria-current="page">15 单测双通道</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>单测：Hypium 与本地双通道</h1>
+  <p class="lead">蓝图 L4 里「测试」这一格，靠一条腿站不住：设备上的 Hypium 要真机才跑，设备不在手时改动就裸奔。<strong>两条腿——设备上的 ohosTest、设备外的 Node 本地跑同一批用例——才算闭环。</strong>而要让第二条腿存在，先得把纯逻辑从系统 API 里剥出来。</p>
+
+  <div class="meta">
+    <span class="chip ok">15 条用例 · 本地 15 PASS</span>
+    <span class="chip ok">Hypium 1.0.30 匿名安装</span>
+    <span class="chip warn">Hypium 未在设备真跑</span>
+  </div>
+
+  <h2 id="split">一、先剥逻辑：测试倒逼分层</h2>
+  <p>原来的 <code>nextTriggerDelay</code> 长在 Reminder.ets 里，和通知、代理提醒、后台任务挤一个文件，文件头全是 <code>@kit.*</code> 导入。这种代码在设备外<strong>加载都加载不了</strong>，更别说测。于是把不依赖任何 Kit 的纯算法搬进 <code>libcommon/src/main/ets/logic/</code>：</p>
+  <table>
+    <tr><th>文件</th><th>装了什么</th></tr>
+    <tr><td><code>VersionRule.ets</code></td><td><code>parseVersion</code>（三段校验，非法就抛）、<code>encodeVersionCode</code>（主*1e6+次*1e4+补*100）</td></tr>
+    <tr><td><code>ReminderLogic.ets</code></td><td><code>nextTriggerDelay</code>：当天已过顺延 24 小时，边界不返回 0</td></tr>
+    <tr><td><code>ProgressLogic.ets</code></td><td><code>makeDoneFlag</code>（布尔表）、<code>countDone</code>（越界 id 不计）</td></tr>
+  </table>
+  <p>Reminder.ets 与 Progress.ets 改为从 logic 导入再转出，<strong>页面的 import 一个字没改</strong>——分层在内部完成，不把重构成本甩给调用方。</p>
+
+  <h2 id="hypium">二、设备通道：标准 ohosTest 模块</h2>
+  <p>在 <code>entry/src/ohosTest/</code> 下按官方结构搭：<code>module.json5</code>（type 指向 testrunner）、<code>OpenHarmonyTestRunner.ets</code>（接 abilityDelegator，调 <code>Hypium.hypiumTest</code>）、<code>List.test.ets</code>（汇总）、<code>Logic.test.ets</code>（15 条 describe/it）。Hypium 走 ohpm 官方源，<strong>匿名安装，1.0.30，1.5 秒</strong>，不需要账号。</p>
+  <p>用例分三组，每条都对应一个具体输入，不写「正常情况下应正确」这种没法执行的话：版本规则 4 条（含非法版本抛错）、提醒时间 5 条（当天/顺延/跨零点/不返回 0/半分钟）、进度 6 条（布尔表长度与位值、空表、计数命中与越界、分钟边界）。</p>
+
+  <h2 id="local">三、本地通道：编译真实源文件，不复制算法</h2>
+  <p>早先的 reminder-logic-test.mjs 是把算法<strong>再抄一遍</strong>测。这有个致命问题：实现改了、抄的那份没改，测试照样绿，绿得毫无意义。新的 <code>tools/unit/run-local-tests.mjs</code> 换了做法：</p>
+  <ol>
+    <li>用 SDK 内置 tsc 把 HAR 里<strong>真实的三个 logic 文件</strong>编译成 CommonJS（不是手写副本）；</li>
+    <li>Node 动态加载编译产物，跑与 Hypium 同口径的 15 条断言。</li>
+  </ol>
+  <p>这样测的就是要发出去的那份代码，路径写死在脚本里，没有第二份实现可以漂移。实测输出 <strong>15 PASS · 0 FAIL</strong>。</p>
+
+  <h2 id="caught">四、测试也会骗人：一条写错的断言</h2>
+  <p>第一次跑是 14 PASS 1 FAIL，FAIL 在分钟边界：断言写的是「09:00 → 23:59 = 13 小时 59 分」，实际返回 14 小时 59 分。<strong>代码是对的，断言错了</strong>——09:00 到 23:59 本来就是 14 小时 59 分（10:00 起算才是 13h59，旧测试的基准是 10:00，我换了基准没换期望值）。</p>
+  <p>教训记下来：<strong>断言里的期望值必须和基准时间一起对齐</strong>，不能从别的用例里搬数字。两个通道（Hypium 与本地）都已修正，这条用例现在是真的在验边界，不是凑数。</p>
+
+  <h2 id="cost">五、分层的体积代价</h2>
+  <table>
+    <tr><th>产物</th><th>重构前</th><th>重构后</th><th>差</th></tr>
+    <tr><td>unsigned HAP</td><td>3,614,292</td><td>3,620,338</td><td>+6,046</td></tr>
+    <tr><td>signed HAP</td><td>3,684,859</td><td>3,693,816</td><td>+8,957</td></tr>
+  </table>
+  <p>分层没让包变小，反而略增——多了 import/export 包装与转出代码。<strong>可测性是拿一点点体积换的，不是白捡的。</strong>双通道校验照旧：类型检查 error=0 warning=0，preflight PASS 12 · WARN 2 · FAIL 0，签名验签通过、篡改反证失败。</p>
+
+  <h2 id="limit">六、边界</h2>
+  <ul>
+    <li>Hypium 用例<strong>没在设备上真跑过</strong>，只验证了结构与依赖；设备上的真实输出要等真机。</li>
+    <li>本地通道只覆盖纯函数。CloudClient、Store、Reminder 里依赖 Kit 的部分，仍只有 tsc 类型检查，没有运行级测试。</li>
+    <li>UI 测试（组件渲染、点击链路）、mock 系统接口的测试都没做，这是下一格的事。</li>
+    <li>无真机：testrunner 与 abilityDelegator 的对接未实测。</li>
+  </ul>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

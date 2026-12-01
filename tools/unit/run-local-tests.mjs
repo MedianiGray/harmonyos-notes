@@ -1,0 +1,76 @@
+// 本地单测：直接编译 HAR 里的真实 logic 源文件（不是副本），在 Node 里跑与 Hypium 同口径的 15 条断言。
+// 设备不在手时，这一道门保证纯逻辑改动被立刻验掉；设备上的 ohosTest 跑同一批用例。
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const CHAT = join(HERE, '..', '..', '..')
+const LOGIC_DIR = join(CHAT, 'hvigor-project', 'libcommon', 'src', 'main', 'ets', 'logic')
+const SDK = process.env.SDK || join(CHAT, 'hvigor-project', '.toolchain', 'sdk', '26.0.0', 'ets')
+const TSC = join(SDK, 'build-tools', 'ets-loader', 'node_modules', 'typescript', 'bin', 'tsc')
+
+if (!existsSync(TSC)) {
+  console.error('找不到 SDK 内置 tsc：' + TSC + '（用 SDK= 指定 ets 目录）')
+  process.exit(3)
+}
+
+const out = mkdtempSync(join(tmpdir(), 'logic-unit-'))
+const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets']
+const tscRun = spawnSync(process.execPath, [
+  TSC, '--target', 'ES2021', '--module', 'commonjs', '--moduleResolution', 'node',
+  '--skipLibCheck', '--strict', '--outDir', out, ...files.map(f => join(LOGIC_DIR, f))
+], { encoding: 'utf8' })
+if (tscRun.status !== 0) {
+  console.error(tscRun.stdout, tscRun.stderr)
+  process.exit(4)
+}
+
+const { encodeVersionCode, parseVersion } = await import(pathToFileURL(join(out, 'VersionRule.js')).href)
+const { nextTriggerDelay } = await import(pathToFileURL(join(out, 'ReminderLogic.js')).href)
+const { makeDoneFlag, countDone } = await import(pathToFileURL(join(out, 'ProgressLogic.js')).href)
+
+const H = 3600 * 1000
+const MIN = 60 * 1000
+const base = new Date(2026, 11, 1, 9, 0, 0, 0).getTime()
+
+let pass = 0
+let fail = 0
+const eq = (name, got, want) => {
+  if (got === want) { pass++; console.log('PASS  ' + name) }
+  else { fail++; console.log('FAIL  ' + name + ' got=' + got + ' want=' + want) }
+}
+const ok = (name, cond) => {
+  if (cond) { pass++; console.log('PASS  ' + name) }
+  else { fail++; console.log('FAIL  ' + name) }
+}
+
+// 版本规则
+eq('version_code_100', encodeVersionCode('1.0.0'), 1000000)
+eq('version_code_patch', encodeVersionCode('1.0.1'), 1000100)
+eq('version_code_minor', encodeVersionCode('2.3.4'), 2030400)
+let threw = false
+try { parseVersion('1.0') } catch (e) { threw = true }
+ok('version_parse_bad', threw)
+
+// 提醒时间
+eq('reminder_same_day', nextTriggerDelay(18, 0, base), 9 * H)
+eq('reminder_past_rolls_day', nextTriggerDelay(9, 0, base), 24 * H)
+eq('reminder_cross_midnight', nextTriggerDelay(6, 0, new Date(2026, 11, 1, 21, 0).getTime()), 9 * H)
+eq('reminder_never_zero', nextTriggerDelay(0, 0, new Date(2026, 11, 1, 0, 0).getTime()), 24 * H)
+eq('reminder_half_minute', nextTriggerDelay(20, 1, new Date(2026, 11, 1, 20, 0, 30).getTime()), 30 * 1000)
+
+// 进度布尔表与计数
+const flag1 = makeDoneFlag([1, 3])
+eq('done_flag_length', flag1.length, 4)
+ok('done_flag_bits', flag1[1] && flag1[3] && !flag1[0] && !flag1[2])
+eq('done_flag_empty', makeDoneFlag([]).length, 1)
+eq('count_done_hits', countDone([1, 2, 3], makeDoneFlag([1, 2, 5])), 2)
+eq('count_done_out_of_range', countDone([9, 10], makeDoneFlag([1])), 0)
+// 09:00 → 23:59 是 14 小时 59 分（10:00 起算才是 13h59）
+eq('minute_boundary', nextTriggerDelay(23, 59, base), 14 * H + 59 * MIN)
+
+console.log(`\n${pass} PASS · ${fail} FAIL（源：${LOGIC_DIR}）`)
+process.exit(fail ? 1 : 0)
