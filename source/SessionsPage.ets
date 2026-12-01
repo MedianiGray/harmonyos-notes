@@ -1,4 +1,4 @@
-import { cloudSessions, cloudRevokeSession, SessionInfo } from 'libcommon';
+import { cloudSessions, cloudRevokeSession, deleteAccount, SessionInfo } from 'libcommon';
 
 // 登录设备页：列出所有会话，标出本机，可逐个踢掉。踢自己等于登出
 @Component
@@ -7,6 +7,10 @@ export struct SessionsPage {
   @State list: SessionInfo[] = [];
   @State tip: string = '';
   @State loading: boolean = false;
+  // 注销两步走：先展开危险区，再输口令确认。不做一步到位的红色按钮
+  @State showDelete: boolean = false;
+  @State pw: string = '';
+  @State deleting: boolean = false;
 
   aboutToAppear(): void {
     this.load();
@@ -31,6 +35,26 @@ export struct SessionsPage {
       await this.load();
     } catch (e) {
       this.tip = '退出失败：' + (e as Error).message;
+    }
+  }
+
+  async doDelete(): Promise<void> {
+    if (this.pw.length < 8) {
+      this.tip = '请输入登录密码再确认';
+      return;
+    }
+    this.deleting = true;
+    this.tip = '';
+    try {
+      const d = await deleteAccount(this.pw);
+      this.tip = '账号已注销：清掉 ' + d.sessions + ' 个会话、' + d.blobs + ' 个对象，请重新登录或注册';
+      this.showDelete = false;
+      this.pw = '';
+      this.list = [];
+    } catch (e) {
+      this.tip = '注销失败：' + (e as Error).message;
+    } finally {
+      this.deleting = false;
     }
   }
 
@@ -134,6 +158,61 @@ export struct SessionsPage {
             .fontSize(12)
             .fontColor('#6B7280')
             .width('100%')
+        }
+
+        Divider().color('#E2DFD6').width('100%')
+
+        Text('危险区')
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#B42318')
+          .width('100%')
+
+        if (!this.showDelete) {
+          Button('注销账号')
+            .height(34)
+            .fontSize(13)
+            .backgroundColor('#FDECEC')
+            .fontColor('#B42318')
+            .onClick(() => {
+              this.showDelete = true;
+              this.tip = '';
+            })
+        } else {
+          Text('注销后账号、全部会话、学习进度与上传对象会立即删除，且无法恢复。同名可重新注册，但旧数据不会回来。')
+            .fontSize(12)
+            .fontColor('#B42318')
+            .width('100%')
+          TextInput({ placeholder: '输入登录密码确认', text: this.pw })
+            .type(InputType.Password)
+            .height(40)
+            .fontSize(13)
+            .backgroundColor('#FFFFFF')
+            .onChange((v: string) => {
+              this.pw = v;
+            })
+          Row({ space: 10 }) {
+            Button('取消')
+              .height(32)
+              .fontSize(12)
+              .backgroundColor('#F3F4F6')
+              .fontColor('#374151')
+              .onClick(() => {
+                this.showDelete = false;
+                this.pw = '';
+              })
+            Button(this.deleting ? '注销中…' : '确认注销')
+              .height(32)
+              .fontSize(12)
+              .enabled(!this.deleting)
+              .backgroundColor('#B42318')
+              .fontColor('#FFFFFF')
+              .onClick(() => {
+                this.doDelete();
+              })
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.End)
         }
       }
       .width('100%')

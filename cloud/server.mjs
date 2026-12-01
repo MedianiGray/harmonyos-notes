@@ -3,7 +3,7 @@
 // 仍不做生产设计（单进程、JSON 文件、无并发控制、无 HTTPS）
 import { createServer } from 'node:http'
 import { createServer as createTlsServer } from 'node:https'
-import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, readdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import crypto from 'node:crypto'
 
@@ -266,6 +266,42 @@ const server = createServer(async (req, res) => {
       .filter(([, s]) => s.user === who.uid)
       .map(([sid, s]) => ({ sid, device: s.device, ip: s.ip, createdAt: s.createdAt, lastSeen: s.lastSeen, current: sid === who.sid }))
     return send(res, 200, { user: who.uid, count: list.length, list })
+  }
+
+  // —— 注销账号：验口令 + 显式确认 → 账号、会话、进度、对象存储一次清干净
+  // 注销是不可逆操作，所以不做"凭 access 直接删"：access 可能是被劫持的
+  if (path === '/account/delete' && req.method === 'POST') {
+    const db = DB
+    const who = checkAccess(db, bearer(req))
+    if (!who) return send(res, 401, { error: 'unauthorized' })
+    const body = await readJson(req)
+    const acc = db.accounts[who.uid]
+    if (!equalPw(acc.hash, hashPw(String(body.password || ''), acc.salt))) {
+      return send(res, 401, { error: 'bad_credentials' })
+    }
+    if (body.confirm !== true) return send(res, 400, { error: 'confirm_required' })
+
+    let sessionsCleared = 0
+    for (const [sid, sess] of Object.entries(db.sessions)) {
+      if (sess.user === who.uid) { delete db.sessions[sid]; sessionsCleared += 1 }
+    }
+    const hadProgress = Boolean(db.users[who.uid])
+    delete db.users[who.uid]
+    delete db.accounts[who.uid]
+    fails.delete(who.uid)
+
+    let blobsCleared = 0
+    const prefix = `${who.uid}-`
+    for (const f of readdirSync(BLOB_DIR)) {
+      if (f.startsWith(prefix)) { unlinkSync(join(BLOB_DIR, f)); blobsCleared += 1 }
+    }
+    save(db)
+    return send(res, 200, {
+      ok: true, deleted: {
+        account: who.uid, sessions: sessionsCleared,
+        progress: hadProgress, blobs: blobsCleared
+      }
+    })
   }
 
   // —— 以下业务接口统一 Bearer

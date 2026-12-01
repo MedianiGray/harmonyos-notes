@@ -269,6 +269,38 @@ export async function cloudToggle(lessonId: number): Promise<ToggleResp> {
   return JSON.parse(text) as ToggleResp;
 }
 
+export interface DeletedDetail {
+  account: string;
+  sessions: number;
+  progress: boolean;
+  blobs: number;
+}
+
+export interface DeleteResp {
+  ok: boolean;
+  deleted: DeletedDetail;
+}
+
+// 注销账号：服务端验口令后清掉账号、全部会话、进度与对象。成功后本地凭据一并作废
+export async function deleteAccount(password: string): Promise<DeletedDetail> {
+  const bearer: string = await ensureAccess();
+  const r: HttpResult = await request('/account/delete',
+    '{"password":"' + password + '","confirm":true}', bearer);
+  if (r.code === http.ResponseCode.UNAUTHORIZED) {
+    throw new Error('密码不对');
+  }
+  if (r.code === 400) {
+    throw new Error('缺少确认步骤');
+  }
+  if (r.code !== http.ResponseCode.OK) {
+    throw new Error('注销失败：' + r.code);
+  }
+  const resp: DeleteResp = JSON.parse(r.text) as DeleteResp;
+  clearAuth();
+  revoked = true;
+  return resp.deleted;
+}
+
 // 会话列表：看有哪些设备连着
 export async function cloudSessions(): Promise<SessionInfo[]> {
   const text: string = await call('/auth/sessions', '', false);

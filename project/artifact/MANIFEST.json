@@ -1,6 +1,18 @@
 {
-  "generatedAt": "2026-12-01T11:48:24+08:00",
+  "generatedAt": "2026-12-01T13:23:38+08:00",
   "artifacts": [
+    {
+      "file": "entry-default-unsigned-1.0.1.hap",
+      "bytes": 3614292,
+      "sha256": "ed4e59b3d02151f9b961ae084e0bd9de1f9be6727804bf66f1cb28d7f9796c72",
+      "bundleName": "com.medianigray.harmonylearn",
+      "versionName": "1.0.1",
+      "versionCode": 1000100,
+      "buildMode": "debug",
+      "compileSdk": "26.0.0.38",
+      "compressed": true,
+      "signed": true
+    },
     {
       "file": "entry-default-unsigned.hap",
       "bytes": 3600631,
@@ -8,6 +20,18 @@
       "bundleName": "com.medianigray.harmonylearn",
       "versionName": "1.0.0",
       "versionCode": 1000000,
+      "buildMode": "debug",
+      "compileSdk": "26.0.0.38",
+      "compressed": true,
+      "signed": true
+    },
+    {
+      "file": "harmony-learn-1.0.1-signed.hap",
+      "bytes": 3684859,
+      "sha256": "bb33d3500019b4d737bc4fa5506bd5677fa7cf6d75f5c3fa5bfa6624b40992ae",
+      "bundleName": "com.medianigray.harmonylearn",
+      "versionName": "1.0.1",
+      "versionCode": 1000100,
       "buildMode": "debug",
       "compileSdk": "26.0.0.38",
       "compressed": true,

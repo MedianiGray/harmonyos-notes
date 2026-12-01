@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>14 · 注销账号：把声明里的缺口补上 | 鸿蒙学习记录</title>
+<meta name="description" content="自助注销端到端：验口令、显式确认、四类数据一次清、旧凭据立即失效；14 条断言含拒绝分支与同名重注。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html" aria-current="page">14 注销账号</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>注销账号：把声明里的缺口补上</h1>
+  <p class="lead">第 13 课的隐私声明里写着「服务端无自助删除入口，属已知缺口」。声明里承认缺口只是第一步，<strong>把缺口做成功能，那句话才站得住</strong>。这一课加一个端点、一个客户端方法、一块两步确认的界面，并用 14 条断言把整条链路钉死。</p>
+
+  <div class="meta">
+    <span class="chip ok">14 条端到端断言 · 全 PASS</span>
+    <span class="chip ok">类型检查 error=0</span>
+    <span class="chip warn">本机 RDB 清理未在真机验</span>
+  </div>
+
+  <h2 id="why">一、为什么注销不能「凭 token 直接删」</h2>
+  <p>业务接口的惯例是「带着合法 access 就放行」。注销不行，原因有两个：</p>
+  <ul>
+    <li><strong>不可逆。</strong>账号删掉之后，同名可以重注，但旧进度、旧对象找不回来。一次误触就是永久损失。</li>
+    <li><strong>access 可能是劫持来的。</strong>令牌在内存里、在网络路上，被截获的人拿着它能调业务接口；如果注销只认 token，劫持者一键就能销毁账号。</li>
+  </ul>
+  <p>所以注销的门槛比普通业务高一层：<strong>合法 access + 登录密码 + 显式 confirm</strong>，三样齐了才动手。密码错了返回 401，缺 confirm 返回 400，这两个拒绝分支都有测试，不是摆设。</p>
+
+  <h2 id="server">二、服务端：一个端点，五步顺序</h2>
+  <p><code>POST /account/delete</code> 放在通用业务接口之前，自己做鉴权，顺序写死：</p>
+  <table>
+    <tr><th>#</th><th>动作</th><th>错了怎么办</th></tr>
+    <tr><td>1</td><td><code>checkAccess</code> 验 access（签名、过期、版本号、会话都在）</td><td>401</td></tr>
+    <tr><td>2</td><td>用账号的盐重算 scrypt，与库存哈希 timingSafeEqual 比对</td><td>401 bad_credentials</td></tr>
+    <tr><td>3</td><td>检查 body 里 <code>confirm === true</code></td><td>400 confirm_required</td></tr>
+    <tr><td>4</td><td>删四类数据：账号记录、该用户全部会话、进度记录、对象目录里 <code>uid-*</code> 文件；同时清登录限流表</td><td>—</td></tr>
+    <tr><td>5</td><td>原子落盘，返回每一类的实际删除计数</td><td>—</td></tr>
+  </table>
+  <p>返回体长这样：<code>{ ok:true, deleted:{ account, sessions, progress, blobs } }</code>。<strong>计数是给客户端和测试用的证据</strong>：会话清了几个、对象删了几个，调用方不用猜。对象清理用的是 <code>readdirSync</code> + 前缀匹配 + <code>unlinkSync</code>；前缀带 <code>uid-</code>，和上传时的命名规则（<code>${uid}-${key}</code>）严格对齐，不会删到别人的文件——这条也有「邻居账号不受影响」的测试兜底。</p>
+
+  <h2 id="test">三、14 条断言：把拒绝分支和残留都验了</h2>
+  <p>测试脚本 <code>cloud/ops/account-delete-test.mjs</code> 走真实 HTTPS（带 CA），不 mock 任何东西。造一个待注销账号和一个邻居账号，先写进度、再传对象，然后按顺序验：</p>
+  <table>
+    <tr><th>组</th><th>断言</th></tr>
+    <tr><td>准备</td><td>两个账号注册成功；登录拿到双 token；两条 toggle 写入；对象落盘；进度接口返回 [1,3]</td></tr>
+    <tr><td>拒绝分支</td><td>缺 confirm → 400；错密码 → 401</td></tr>
+    <tr><td>真注销</td><td>200 且计数合理（会话≥1、progress=true、blobs=1）</td></tr>
+    <tr><td>注销后</td><td>旧 access 立即 401；旧账号再登录 401；对象文件在磁盘上已不存在</td></tr>
+    <tr><td>重注</td><td>同名可重新注册；重注后进度为空，无历史残留</td></tr>
+    <tr><td>隔离</td><td>邻居账号照常登录，不受影响</td></tr>
+  </table>
+  <p>实测输出 <strong>14 PASS · 0 FAIL</strong>。「重注后无残留」这条特别重要：注销如果只删账号不删进度，同名重注就会看到别人（其实是过去的自己）的数据——这是真实事故形态，不是假想。</p>
+
+  <h2 id="client">四、客户端：两步确认，把误触的路堵上</h2>
+  <p>界面放在「我的设备」页底部，单独一块「危险区」：</p>
+  <ol>
+    <li>默认只有一个浅色的「注销账号」按钮。点一下才展开，不展开看不到密码框。</li>
+    <li>展开后先看到一段红字后果说明（账号、会话、进度、对象立即删除且无法恢复），再输密码，最后才是实心红的「确认注销」。</li>
+  </ol>
+  <p>客户端方法 <code>deleteAccount(password)</code> 成功后做两件事：<code>clearAuth()</code> 清掉内存里的双 token，并把 <code>revoked</code> 置 true——和「被踢下线」走同一个状态机，<strong>不会自动重新登录</strong>。页面顶部提示「账号已注销，请重新登录或注册」，并列出实际清掉的会话数与对象数。密码少于 8 位时连请求都不发，直接在本地拦下。</p>
+
+  <h2 id="cost">五、新功能的体积代价</h2>
+  <table>
+    <tr><th>产物</th><th>第 13 课时</th><th>本课后</th><th>增量</th></tr>
+    <tr><td>unsigned HAP</td><td>3,600,443</td><td>3,614,292</td><td>+13,849</td></tr>
+    <tr><td>signed HAP</td><td>3,674,530</td><td>3,684,859</td><td>+10,329</td></tr>
+  </table>
+  <p>增量来自新界面的组件代码与客户端方法。双通道校验照旧：ArkTS 类型检查 <strong>error=0 warning=0</strong>，preflight <strong>PASS 12 · WARN 2 · FAIL 0</strong>（WARN 仍是 debug 包与无设备），签名后验签通过、篡改反证失败。</p>
+
+  <h2 id="limit">六、边界</h2>
+  <ul>
+    <li><strong>本机 RDB 不在注销链路里。</strong>服务端清得再干净，设备上的 <code>study.db</code> 仍在；客户端应在注销成功后顺手删本地库，但没有真机，这条<strong>没验，所以不写进功能口径</strong>。</li>
+    <li><strong>备份里的数据还在。</strong>备份脚本按周期打 tgz，注销账号不会回溯修改历史备份。备份保留期内，旧数据仍可从备份还原——这是备份系统的本性，要在声明层面讲清，而不是假装删干净了。</li>
+    <li>法规要求的「注销响应时限」「注销后数据匿名化口径」我没有核对原文，这一课只做到工程闭环，不替法规下结论。</li>
+    <li>无真机：界面交互、密码框、注销后的页面跳转都未在设备上实测。</li>
+  </ul>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
