@@ -14,7 +14,7 @@
 | 04 | 服务卡片与打包 | Form Kit 卡片、调试签名与发布签名、`.app` 产物 |
 | 05 | 搜索与学习统计 | `Search` 本地过滤、按章节聚合完成率、统计子页 |
 | 06 | 让代码被真正校验 | 匿名拉 SDK、ArkTS→TS 降级、真声明类型检查（0 error）、修 5 处漏洞，最后 `assembleHap` 真打出 HAP |
-| 07 | 云开发的两种走法 | AGC SDK 可匿名装编、自建三层云、Ed25519 双 token 身份层 + 自签 CA/HTTPS 证书固定，全部实测 |
+| 07 | 云开发的两种走法 | AGC SDK 可匿名装编、自建三层云、Ed25519 双 token、自签 HTTPS、AGC 适配层、官方工具签名验签，全部实测 |
 
 ## 云开发（第 7 课）
 
@@ -31,6 +31,14 @@ curl --cacert cloud/tls/ca.pem https://127.0.0.1:8443/health   # 只信这张 CA
 ```
 
 `project/entry/src/main/ets/common/CloudClient.ets` 是与它对接的 ArkTS 客户端；换真 AGC 只改其中 `call()` 的实现。
+
+## 签名
+
+```bash
+cd tools/sign && SDK=/path/to/sdk/26.0.0 ./sign.sh <unsigned.hap> signed.hap
+```
+
+用 SDK 自带 OpenHarmony 证书签 profile 与 HAP，再 `verify-app` 验签，最后翻一个字节做篡改反证。
 
 ## 目录
 
