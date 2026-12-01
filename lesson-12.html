@@ -121,7 +121,28 @@
   ① <code>param()</code> 默认值里写 <code>$PSScriptRoot</code> 拿到的是<strong>空串</strong>（5.1 在脚本作用域初始化前求值），必须挪到函数体里解析，否则一上来就 <code>Join-Path 空值</code>；<br>
   ② <code>-DryRun</code> 不该要求 <code>hap-sign-tool.jar</code> 存在，否则"只验参数"的演练会被 12.6 MB 的 jar 卡住。</p>
 
-  <h2 id="manifest">六、产物清单：sha 才是身份，体积不是</h2>
+  <h2 id="winbuild">六、Windows 编译：真编了一次</h2>
+  <p>这一步要四样东西，缺一样都编不出来：<strong>Windows SDK</strong>（3.38 GB 的 <code>ohos-sdk-windows_linux-public.tar.gz</code> 里 <code>ohos-sdk/windows/</code> 那五个 zip：ets 84 MB / js 60 MB / native 928 MB / previewer 232 MB / toolchains 70 MB）、<code>node.exe</code>、<code>hvigor</code>+<code>ohpm</code>、以及 <strong>JDK</strong>。</p>
+  <p>四个坑，全是真报出来的：</p>
+  <ul>
+    <li><strong><code>ohpm</code> 在 node 22.11 直接崩</strong>：<code>Error [ERR_REQUIRE_ESM]: require() of ES Module ...</code>，先撞 <code>uuid</code>、换掉又撞 <code>https-proxy-agent</code>。根因不是包错，是 node 22.12 才支持 <code>require(ESM)</code>——升到 <strong>22.14.0</strong> 后 <code>ohpm install --all</code> 一次过。</li>
+    <li><strong><code>oh_modules</code> 不能从 Linux 拷</strong>：tar 里的符号链接在 Windows 建不出来（<code>Can't create ...</code> 一长串），必须本地 <code>ohpm install</code>。</li>
+    <li><strong>缺 <code>hvigor/hvigor-config.json5</code></strong> 报 <code>00304004 Not Found</code>；内容只要 <code>{"modelVersion":"6.0.0","dependencies":{}}</code>。</li>
+    <li><strong><code>PackageHap</code> 报 <code>00308018</code>，真实原因是 <code>spawn java ENOENT</code></strong>——同一个错误码在 Linux 上是"SDK 目录名不对"，在 Windows 上却是"没装 JDK"。<strong>错误码不等于原因，必须看紧跟其后的那行。</strong></li>
+    <li><code>local.properties</code> 的键是 <code>nodejs.dir</code>，不是 <code>node.dir</code>；指到含 <code>node.exe</code> 的目录。</li>
+  </ul>
+  <p><strong>干净构建结果：hvigor 19.5 秒，脚本总耗时 21.2 秒，BUILD SUCCESSFUL，HAP 3,600,637 字节。</strong></p>
+  <p>拿它和 Linux 同源包逐项比：</p>
+  <table>
+    <tr><th>构件的字节</th><th>Windows</th><th>Linux</th><th>差</th></tr>
+    <tr><td>HAP 总字节</td><td>3,600,637</td><td>3,600,443</td><td>+194</td></tr>
+    <tr><td><code>ets/modules.abc</code></td><td>1,696,204</td><td>1,695,212</td><td>+992</td></tr>
+    <tr><td><code>ets/sourceMaps.map</code></td><td>1,774,904</td><td>1,773,719</td><td>+1,185</td></tr>
+    <tr><td><code>rpcid.sc</code></td><td>57,094</td><td>57,094</td><td>0</td></tr>
+  </table>
+  <p>连 <code>modules.abc</code> 都不同——构建路径与时间戳进了包。<strong>跨平台"字节相同"从一开始就不可能，sha 是唯一可比的东西。</strong>签名后两个平台都是 3,674,532 字节，sha 却分别是 <code>a57f9184…</code>（Windows 编的）和 <code>aaeb490a…</code>（Linux 编的）。</p>
+
+  <h2 id="manifest">七、产物清单：sha 才是身份，体积不是</h2>
   <p>编译结束到上架之间，最容易出的事不是报错，是<strong>发错包</strong>：手里这个 HAP 到底是刚才编的吗、是 release 吗、和仓库里那个是同一个吗。体积答不了这个问题。</p>
   <table>
     <tr><th>文件</th><th>字节</th><th>模式</th><th>版本</th><th>sha256（前 16 位）</th></tr>
@@ -134,12 +155,12 @@
   <p>清单由 <code>tools/manifest.py</code> 生成，字段：文件名、字节、sha256 全值、构建模式、bundleName、versionName/versionCode、compileSdk、是否签名，落 <code>MANIFEST.json</code>（机器读）与 <code>MANIFEST.md</code>（人读）。sha 另用 <code>sha256sum</code> 独立复算过，四个值全一致——不是自己跟自己对。</p>
   <p>Windows 侧 <code>manifest.ps1</code> 用 <code>Get-FileHash -Algorithm SHA256</code> 实现同一份清单，实机跑通（夹具包 3,600,443 / <code>1b41a35aa591bad1</code>）。</p>
 
-  <h2 id="limit">七、边界</h2>
+  <h2 id="limit">八、边界</h2>
   <ul>
     <li>自检脚本是 Linux 版（Python 3）；你的 Windows 侧要跑，得有 <code>python</code> 或改写成 PowerShell，<code>hdc</code> 用 SDK 里的 <code>hdc.exe</code>。</li>
     <li>没有设备，<code>install -r</code> 与 <code>bm dump</code> 的真实返回没验过；安装侧错误码（<code>956xxxx</code> 一类）我<strong>没有实测，所以不编进表里</strong>。</li>
     <li>上架审核材料（隐私声明、权限用途说明、资质）完全没碰，只做到"能装、能跑"这一层。</li>
-    <li>Windows 的<strong>编译段</strong>仍未实跑：缺 Windows 版 SDK 与 node.exe；签名、自检、清单三段已在 Windows 上真跑通。</li>
+    <li>真机装机、运行时行为（通知、代理提醒、连续任务、RDB）仍未验，需设备。</li>
   </ul>
 </main>
 

@@ -55,14 +55,15 @@ if (Test-Path $hap) {
 }
 
 # 2 签名脚本 bundle 名
-$signsh = Join-Path $Root 'tools\sign\sign.sh'
-if (Test-Path $signsh) {
+$signsh = @((Join-Path $Root 'tools\sign\sign.ps1'), (Join-Path $Root 'tools\sign\sign.sh'),
+             (Join-Path $PSScriptRoot 'sign.ps1')) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($signsh) {
   $t = Get-Content $signsh -Raw
   $mm = [regex]::Match($t, "bundle-name'\]\s*=\s*'([^']+)'")
   $hard = if ($mm.Success) { $mm.Groups[1].Value } else { '' }
   Add-Check ($(if ($hard -eq $bundle) { 'PASS' } else { 'FAIL' })) '签名脚本 bundle 名与 app.json5 一致' $hard
 } else {
-  Add-Check 'WARN' '签名脚本' '未找到 tools\sign\sign.sh'
+  Add-Check 'WARN' '签名脚本' '未找到 sign.ps1 / sign.sh'
 }
 
 # 3 版本号字符串
