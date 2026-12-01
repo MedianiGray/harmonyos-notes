@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { askNoticePermission, cancelAllReminders, nextTriggerDelay, noticeEnabled, scheduleDaily, SyncTask, validReminders } from 'libcommon';
+import { askNoticePermission, cancelAllReminders, nextTriggerDelay, noticeEnabled, scheduleDaily, SyncTask, validReminders, tr, trArgs } from 'libcommon';
 
 // 提醒页：权限 → 登记 → 取消 → 后台任务，一条链路全在界面上可点
 @Component
@@ -7,7 +7,7 @@ export struct ReminderPage {
   stack: NavPathStack = new NavPathStack();
   @State hourText: string = '20';
   @State minuteText: string = '00';
-  @State permText: string = '未检查';
+  @State permText: string = '';
   @State tip: string = '';
   @State registered: number = 0;
   @State taskRunning: boolean = false;
@@ -18,9 +18,13 @@ export struct ReminderPage {
     return this.getUIContext().getHostContext() as common.UIAbilityContext;
   }
 
+  aboutToAppear(): void {
+    this.permText = tr(this.ctx(), $r('app.string.rem_perm_unchecked'));
+  }
+
   async refresh(): Promise<void> {
     const ok: boolean = await noticeEnabled();
-    this.permText = ok ? '已授权' : '未授权';
+    this.permText = ok ? tr(this.ctx(), $r('app.string.rem_perm_ok')) : tr(this.ctx(), $r('app.string.rem_perm_no'));
     this.registered = await validReminders();
   }
 
@@ -28,8 +32,12 @@ export struct ReminderPage {
     this.busy = true;
     try {
       const ok: boolean = await askNoticePermission(this.ctx());
-      this.permText = ok ? '已授权' : '未授权（已降级为页内提示）';
-      this.tip = ok ? '通知已打开' : '你拒绝了通知，提醒只能显示在本页';
+      this.permText = ok
+        ? tr(this.ctx(), $r('app.string.rem_perm_ok'))
+        : tr(this.ctx(), $r('app.string.rem_perm_no_degraded'));
+      this.tip = ok
+        ? tr(this.ctx(), $r('app.string.rem_tip_note_on'))
+        : tr(this.ctx(), $r('app.string.rem_tip_note_off'));
       this.registered = await validReminders();
     } catch (e) {
       this.tip = (e as Error).message;
@@ -45,22 +53,22 @@ export struct ReminderPage {
       const h: number = parseInt(this.hourText, 10);
       const m: number = parseInt(this.minuteText, 10);
       if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
-        this.tip = '时间要是 0-23 时、0-59 分';
+        this.tip = tr(this.ctx(), $r('app.string.rem_tip_bad_time'));
         return;
       }
       const ok: boolean = await noticeEnabled();
       if (!ok) {
-        this.permText = '未授权';
-        this.tip = '通知没开，先点「申请通知权限」';
+        this.permText = tr(this.ctx(), $r('app.string.rem_perm_no'));
+        this.tip = tr(this.ctx(), $r('app.string.rem_tip_need_perm'));
         return;
       }
-      const id: number = await scheduleDaily(h, m, '该打卡了', '今天的学习任务还没完成');
+      const id: number = await scheduleDaily(h, m, tr(this.ctx(), $r('app.string.rem_notice_title')), tr(this.ctx(), $r('app.string.rem_notice_body')));
       this.registered = await validReminders();
       const delay: number = nextTriggerDelay(h, m, Date.now());
       const hours: number = Math.round(delay / 3600000 * 10) / 10;
-      this.tip = '已登记 #' + id + '，约 ' + hours + ' 小时后触发';
+      this.tip = trArgs(this.ctx(), $r('app.string.rem_tip_registered'), [id, hours]);
     } catch (e) {
-      this.tip = '登记失败：' + (e as Error).message;
+      this.tip = trArgs(this.ctx(), $r('app.string.rem_tip_reg_fail'), [(e as Error).message]);
     } finally {
       this.busy = false;
     }
@@ -70,7 +78,7 @@ export struct ReminderPage {
     this.busy = true;
     const ok: boolean = await cancelAllReminders();
     this.registered = await validReminders();
-    this.tip = ok ? '已清空全部提醒' : '清空失败';
+    this.tip = ok ? tr(this.ctx(), $r('app.string.rem_tip_cleared')) : tr(this.ctx(), $r('app.string.rem_tip_clear_fail'));
     this.busy = false;
   }
 
@@ -80,12 +88,14 @@ export struct ReminderPage {
       if (this.task.isRunning()) {
         await this.task.stop(this.ctx());
         this.taskRunning = false;
-        this.tip = '后台任务已停';
+        this.tip = tr(this.ctx(), $r('app.string.rem_tip_task_stopped'));
       } else {
         // 10 分钟：与系统对 DATA_TRANSFER 的时限对齐，到点自己收
         const ok: boolean = await this.task.start(this.ctx(), 10 * 60 * 1000);
         this.taskRunning = ok;
-        this.tip = ok ? '后台任务已起，10 分钟后自动停' : '申请失败，可能有别的任务在跑';
+        this.tip = ok
+          ? tr(this.ctx(), $r('app.string.rem_tip_task_started'))
+          : tr(this.ctx(), $r('app.string.rem_tip_task_fail'));
       }
     } catch (e) {
       this.tip = (e as Error).message;
@@ -98,7 +108,7 @@ export struct ReminderPage {
     NavDestination() {
       Column({ space: 12 }) {
         Row({ space: 8 }) {
-          Text('每天')
+          Text($r('app.string.rem_label_daily'))
             .fontSize(13)
             .fontColor('#4B5563')
           TextInput({ text: this.hourText })
@@ -110,7 +120,7 @@ export struct ReminderPage {
             .onChange((v: string) => {
               this.hourText = v;
             })
-          Text('时')
+          Text($r('app.string.rem_label_hour'))
             .fontSize(13)
             .fontColor('#4B5563')
           TextInput({ text: this.minuteText })
@@ -122,17 +132,17 @@ export struct ReminderPage {
             .onChange((v: string) => {
               this.minuteText = v;
             })
-          Text('分')
+          Text($r('app.string.rem_label_minute'))
             .fontSize(13)
             .fontColor('#4B5563')
         }
         .width('100%')
 
         Row({ space: 8 }) {
-          Text('通知权限：' + this.permText)
+          Text(trArgs(this.ctx(), $r('app.string.rem_perm_line'), [this.permText]))
             .fontSize(13)
             .fontColor('#374151')
-          Button('检查')
+          Button($r('app.string.rem_btn_check'))
             .height(30)
             .fontSize(12)
             .backgroundColor('#EEF2F7')
@@ -140,7 +150,7 @@ export struct ReminderPage {
             .onClick(() => {
               this.refresh();
             })
-          Button('申请')
+          Button($r('app.string.rem_btn_ask'))
             .height(30)
             .fontSize(12)
             .backgroundColor('#2A6399')
@@ -151,12 +161,12 @@ export struct ReminderPage {
         }
         .width('100%')
 
-        Text('已登记提醒：' + this.registered + ' 条')
+        Text(trArgs(this.ctx(), $r('app.string.rem_registered_line'), [this.registered]))
           .fontSize(13)
           .fontColor('#374151')
           .width('100%')
 
-        Button('登记每日提醒')
+        Button($r('app.string.rem_btn_register'))
           .width('100%')
           .height(40)
           .fontSize(14)
@@ -166,7 +176,7 @@ export struct ReminderPage {
             this.register();
           })
 
-        Button('清空全部提醒')
+        Button($r('app.string.rem_btn_clear'))
           .width('100%')
           .height(36)
           .fontSize(13)
@@ -179,7 +189,9 @@ export struct ReminderPage {
 
         Divider().strokeWidth(1).color('#E5E7EB')
 
-        Button(this.taskRunning ? '停止后台任务' : '开始后台任务（10 分钟）')
+        Button(this.taskRunning
+          ? $r('app.string.rem_btn_task_stop')
+          : $r('app.string.rem_btn_task_start'))
           .width('100%')
           .height(38)
           .fontSize(13)
@@ -197,7 +209,7 @@ export struct ReminderPage {
             .width('100%')
         }
 
-        Text('提醒由系统代理托管，应用退到后台也会响；通知被拒后只剩页内提示')
+        Text($r('app.string.rem_hint_agent'))
           .fontSize(11)
           .fontColor('#9CA3AF')
           .width('100%')
@@ -207,7 +219,7 @@ export struct ReminderPage {
       .padding(16)
       .alignItems(HorizontalAlign.Start)
     }
-    .title('打卡提醒')
+    .title($r('app.string.rem_title'))
     .hideTitleBar(false)
     .backgroundColor('#F4F3EE')
     .width('100%')

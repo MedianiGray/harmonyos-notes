@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>25 · 运行时文案：$r 用不了的地方，和资源表的两条真规则 | 鸿蒙学习记录</title>
+<meta name="description" content="把提示语从字面量搬进资源表，$r 帮不上忙——它只吃 UI 参数位。改用 getStringSync 又撞上两条真规则，第一条就让编译直接失败。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html">18 结构守门</a>
+      <a href="lesson-19.html">19 文案外置</a>
+      <a href="lesson-20.html">20 卡片链路</a>
+      <a href="lesson-21.html">21 多设备合并</a>
+      <a href="lesson-22.html">22 故障演练</a>
+      <a href="lesson-23.html">23 弱网兜底</a>
+      <a href="lesson-24.html">24 守门漂移</a>
+      <a href="lesson-25.html" aria-current="page">25 运行时文案</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>运行时文案：<code>$r</code> 用不了的地方，和资源表的两条真规则</h1>
+  <p class="lead">上一课把界面参数位换成了 <code>$r</code>，剩下最硬的一块：<code>this.tip = '登录成功'</code> 这类<strong>运行时赋值</strong>。<code>$r</code> 在这里根本不能用——它不是「取文案」，只是「生成一个资源引用」。改用 <code>getStringSync</code> 主动取值，结果第一条就编译失败。</p>
+
+  <div class="meta">
+    <span class="chip ok">硬编码 127 → 39 处（UI 归零）</span>
+    <span class="chip ok">$r 34 → 121 处</span>
+    <span class="chip ok">资源 124 条 · 中英全对齐</span>
+  </div>
+
+  <h2 id="why">一、$r 为什么搬不动运行时赋值</h2>
+  <p><code>$r('app.string.x')</code> 求值出来是一个 <code>Resource</code> 对象，不是字符串。它能塞进 <code>Text()</code>／<code>Button()</code>／<code>placeholder</code> 这些接受 <code>ResourceStr</code> 的参数位，因为组件内部会去解析它。但一旦要 <code>this.tip = ...</code> 存进 <code>@State string</code>、要参与 <code>tip !== ''</code> 比较、要拼接后半句，这个对象就没地方待了。</p>
+  <p>两条路：把字段类型改成 <code>ResourceStr</code>（随后比较与拼接全要重写），或者<strong>主动取串</strong>——用 <code>resourceManager.getStringSync</code> 把资源解析成真正的 <code>string</code>。选后者：<code>tip</code> 保持 <code>string</code>，判断与拼接一个字都不用动，风险面小一半。</p>
+
+  <h2 id="api">二、撞上的第一条规则：第一参是 Resource，不是 id</h2>
+  <p>按记忆写成 <code>getStringSync($r('app.string.x').id)</code>，编译直接报：</p>
+<pre><code>Error Message: No overload matches this call.
+  Argument of type 'number' is not assignable to parameter of type 'Resource'
+  At File: libcommon/src/main/ets/common/I18n.ets:16</code></pre>
+  <p>它要的是资源对象本身。<code>$r(...).id</code> 是个数字，正好落在「不能赋给 Resource」上。把参数类型改成 <code>Resource</code>、调用处去掉 <code>.id</code>，第一条规则就过了。</p>
+
+  <h2 id="api2">三、第二条规则：占位符是变参，不是数组</h2>
+  <p>带变量的提示语要传参，习惯性写成 <code>getStringSync(res, [n])</code>，又报：</p>
+<pre><code>Argument of type '(string | number)[]' is not assignable to parameter of type 'string | number'</code></pre>
+  <p>它的签名是变参 <code>...args</code>，要求把参数<strong>展开</strong>传进去：<code>getStringSync(res, ...args)</code>。这个差别在不看签名时几乎猜不到，两条一起踩，正好说明「按官方示例写」比「按记忆写」省时间。</p>
+  <p>于是有了一个两函数的小工具，所有运行时文案都从它过：</p>
+<pre><code>tr(ctx, res)              → getStringSync(res)
+trArgs(ctx, res, args)    → getStringSync(res, ...args)</code></pre>
+  <p>两个函数都包了 try，取不到就返回空串并写一行 error 日志——<strong>宁可少一句话，不能让一次取文案失败带崩整个页面</strong>。</p>
+
+  <h2 id="scope">四、三页一遍过</h2>
+  <p>提醒页 35 处、会话页 29 处、首页 20 处（含 6 条带变量），含三元、含拼接、含没 ctx 的字段初始值，逐条替换：</p>
+<table>
+  <tr><th>原来</th><th>现在</th></tr>
+  <tr><td><code>'已登记 #' + id + '，约 ' + h + ' 小时后触发'</code></td><td><code>trArgs(ctx, $r('…rem_tip_registered'), [id, h])</code>，资源 <code>已登记 #%d，约 %d 小时后触发</code></td></tr>
+  <tr><td><code>'通知权限：' + this.permText</code></td><td><code>trArgs(ctx, $r('…rem_perm_line'), [this.permText])</code>，资源 <code>通知权限：%s</code></td></tr>
+  <tr><td><code>this.tip + '（合并本地 +' + n + '）'</code></td><td>拼接保留，但<strong>后半句</strong>换成 <code>trArgs(… idx_merge_suffix, [n])</code></td></tr>
+  <tr><td><code>@State permText: string = '未检查'</code></td><td>初始值改空串，<code>aboutToAppear</code> 里用 ctx 取（字段初始化时拿不到 ctx）</td></tr>
+</table>
+  <p>第一条最能说明「为什么必须整句成资源」：中文是「已登记 #5，约 3 小时后触发」，英文是「Registered #5, fires in about 3 h」——数字位置、量词、语序全不一样，靠拼串永远对不齐，只有整句加占位符才行。</p>
+
+  <h2 id="count">五、数出来</h2>
+<pre><code>硬编码中文    127 处 → 39 处（$r 引用 34 → 121 处）
+中文出现次数  137 次 → 17 次
+string.json    39 条 → 124 条（base 与 en_US 各 124，占位符逐条对齐）
+提醒页 35 → 0    会话页 29 → 0    登录页 5 → 0    首页 20 → 0（UI 部分）</code></pre>
+  <p>剩下的 39 处是两块<strong>故意不迁</strong>的：</p>
+  <ul>
+    <li><strong>Index 15 处</strong>：课程种子数据（<code>title</code>／<code>chapter</code>／<code>desc</code>）。这是<strong>内容</strong>，不是界面文案。把它塞进资源表，等于把课程正文钉死在代码里，将来改一门课就要改代码重新发版——这类数据该走云端下发或本地数据库，不该走 <code>string.json</code>。</li>
+    <li><strong>EntryAbility 2 处</strong>：<code>loadContent 成功</code> 这类日志。日志是给排查的人看的，不进资源表。</li>
+    </ul>
+  <p>所以这一课真正做到的，不是「把中文全消灭」，而是<strong>把 UI、内容、日志三者的边界划出来</strong>：UI 文案 100% 外置，内容留在数据里，日志留在日志里。</p>
+
+  <h2 id="pack">六、解包复核</h2>
+<pre><code>resources.index  4,439 B → 13,600 B
+中文在表：已打卡 / 通知权限：/ 登录设备 / 云连接失败，已用离线课表
+英文在表：Sign in / Registered reminders / Danger zone</pre>
+  <p>带 <code>%s</code>／<code>%d</code> 的那几条也在表里——说明占位符没被转义写坏。HAP 3,659,367 → <strong>3,682,236 B（+22,869）</strong>，签名 3,748,759 B，验签通过、篡改反证符合预期；<code>arkts-verify</code> error=0 warning=0；单测 44 · 存储 21 · 接口 13 · 卡片 21 · 合并 15 · 漂移 7 · 文案反证 5，全 PASS。</p>
+
+  <h2 id="limit">七、边界</h2>
+  <ul>
+    <li><strong>运行时格式化结果没在设备上看过</strong>：<code>getStringSync</code> 只证明「API 调用合法、资源存在」，不证明 <code>%d</code> 真的被替换、不证明英文长句不截断。这是本轮最大的空白。</li>
+    <li><strong>翻译质量未审</strong>：124 条英文是我按语序和量词改的，没有母语者校对；<code>%s</code>／<code>%d</code> 顺序在中英之间是否一致已由 lint 逐条比对，但<strong>措辞</strong>没审。</li>
+    <li><strong>系统代理提醒的语言</strong>：通知标题/正文现在也从资源表取，但代理提醒由系统托管，切换应用语言后是否需要重启才生效，未验。</li>
+    <li>日志仍是中文，不随语言切换——这是有意的，日志给开发者看。</li>
+    <li>字段初始化阶段拿不到 ctx，所以 <code>permText</code> 改成空串 + <code>aboutToAppear</code> 赋值；极端情况下首帧会短暂显示空白，未在设备观察。</li>
+  </ul>
+
+  <p class="footer-note">新增：<code>common/I18n.ets</code>（<code>tr</code>/<code>trArgs</code>）；改动：<code>Index.ets</code>、<code>LoginPage.ets</code>、<code>ReminderPage.ets</code>、<code>SessionsPage.ets</code>、两份 <code>string.json</code>（+85 条双语）。跑法：<code>node tools/drift/snapshot-check.mjs &amp;&amp; node tools/i18n/lint.mjs</code>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

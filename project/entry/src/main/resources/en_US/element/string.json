@@ -155,6 +155,346 @@
     {
       "name": "detail_back",
       "value": "Back"
+    },
+    {
+      "name": "login_tip_revoked",
+      "value": "Session revoked (signed out elsewhere or password changed) — sign in again"
+    },
+    {
+      "name": "login_tip_registered",
+      "value": "Account created — sign in with the same credentials"
+    },
+    {
+      "name": "login_tip_changed",
+      "value": "Password changed — every device signed out, sign in again"
+    },
+    {
+      "name": "login_tip_ok",
+      "value": "Signed in"
+    },
+    {
+      "name": "login_tip_logout",
+      "value": "Signed out on this device"
+    },
+    {
+      "name": "rem_title",
+      "value": "Check-in reminder"
+    },
+    {
+      "name": "rem_perm_unchecked",
+      "value": "Not checked"
+    },
+    {
+      "name": "rem_perm_ok",
+      "value": "Granted"
+    },
+    {
+      "name": "rem_perm_no",
+      "value": "Not granted"
+    },
+    {
+      "name": "rem_perm_no_degraded",
+      "value": "Not granted (falls back to an in-page note)"
+    },
+    {
+      "name": "rem_perm_line",
+      "value": "Notification permission: %s"
+    },
+    {
+      "name": "rem_tip_note_on",
+      "value": "Notifications enabled"
+    },
+    {
+      "name": "rem_tip_note_off",
+      "value": "You declined notifications; reminders stay on this page"
+    },
+    {
+      "name": "rem_tip_bad_time",
+      "value": "Hour must be 0-23 and minute 0-59"
+    },
+    {
+      "name": "rem_tip_need_perm",
+      "value": "Notifications are off — tap “Request permission” first"
+    },
+    {
+      "name": "rem_notice_title",
+      "value": "Time to check in"
+    },
+    {
+      "name": "rem_notice_body",
+      "value": "Today’s study task is still open"
+    },
+    {
+      "name": "rem_tip_registered",
+      "value": "Registered #%d, fires in about %d h"
+    },
+    {
+      "name": "rem_tip_reg_fail",
+      "value": "Registration failed: %s"
+    },
+    {
+      "name": "rem_tip_cleared",
+      "value": "All reminders cleared"
+    },
+    {
+      "name": "rem_tip_clear_fail",
+      "value": "Failed to clear"
+    },
+    {
+      "name": "rem_tip_task_stopped",
+      "value": "Background task stopped"
+    },
+    {
+      "name": "rem_tip_task_started",
+      "value": "Background task started, stops itself in 10 min"
+    },
+    {
+      "name": "rem_tip_task_fail",
+      "value": "Request failed — another task may be running"
+    },
+    {
+      "name": "rem_label_daily",
+      "value": "Daily at"
+    },
+    {
+      "name": "rem_label_hour",
+      "value": "h"
+    },
+    {
+      "name": "rem_label_minute",
+      "value": "m"
+    },
+    {
+      "name": "rem_registered_line",
+      "value": "Registered reminders: %d"
+    },
+    {
+      "name": "rem_btn_check",
+      "value": "Check"
+    },
+    {
+      "name": "rem_btn_ask",
+      "value": "Request"
+    },
+    {
+      "name": "rem_btn_register",
+      "value": "Register daily reminder"
+    },
+    {
+      "name": "rem_btn_clear",
+      "value": "Clear all reminders"
+    },
+    {
+      "name": "rem_btn_task_stop",
+      "value": "Stop background task"
+    },
+    {
+      "name": "rem_btn_task_start",
+      "value": "Start background task (10 min)"
+    },
+    {
+      "name": "rem_hint_agent",
+      "value": "Reminders are hosted by the system agent and still fire in background; if notifications are denied only the in-page note remains"
+    },
+    {
+      "name": "sess_title",
+      "value": "Signed-in devices"
+    },
+    {
+      "name": "sess_count",
+      "value": "%d device(s)"
+    },
+    {
+      "name": "sess_refresh",
+      "value": "Refresh"
+    },
+    {
+      "name": "sess_this",
+      "value": "This device"
+    },
+    {
+      "name": "sess_active",
+      "value": "active %s"
+    },
+    {
+      "name": "sess_active_with_ip",
+      "value": "%s · active %s"
+    },
+    {
+      "name": "sess_ago_now",
+      "value": "just now"
+    },
+    {
+      "name": "sess_ago_min",
+      "value": "%d min ago"
+    },
+    {
+      "name": "sess_ago_hour",
+      "value": "%d h ago"
+    },
+    {
+      "name": "sess_ago_day",
+      "value": "%d d ago"
+    },
+    {
+      "name": "sess_btn_out_here",
+      "value": "Sign out here"
+    },
+    {
+      "name": "sess_btn_kick",
+      "value": "Revoke"
+    },
+    {
+      "name": "sess_empty",
+      "value": "No active sessions — sign in once from the home page sync"
+    },
+    {
+      "name": "sess_danger",
+      "value": "Danger zone"
+    },
+    {
+      "name": "sess_btn_delete",
+      "value": "Delete account"
+    },
+    {
+      "name": "sess_delete_warn",
+      "value": "Deleting removes the account, every session, all progress and uploaded objects immediately and irreversibly. You may register the same name again, but the old data will not come back."
+    },
+    {
+      "name": "sess_ph_pw",
+      "value": "Enter your password to confirm"
+    },
+    {
+      "name": "sess_btn_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "sess_btn_deleting",
+      "value": "Deleting…"
+    },
+    {
+      "name": "sess_btn_confirm",
+      "value": "Confirm delete"
+    },
+    {
+      "name": "sess_err_load",
+      "value": "Load failed: %s"
+    },
+    {
+      "name": "sess_kicked",
+      "value": "Signed out %s"
+    },
+    {
+      "name": "sess_kick_fail",
+      "value": "Failed to sign out"
+    },
+    {
+      "name": "sess_err_kick",
+      "value": "Sign-out failed: %s"
+    },
+    {
+      "name": "sess_need_pw",
+      "value": "Enter the login password to confirm"
+    },
+    {
+      "name": "sess_deleted",
+      "value": "Account deleted: %d session(s) and %d object(s) removed — sign in or register again"
+    },
+    {
+      "name": "sess_err_delete",
+      "value": "Delete failed: %s"
+    },
+    {
+      "name": "idx_title",
+      "value": "HarmonyOS study log"
+    },
+    {
+      "name": "idx_page_title",
+      "value": "Study log"
+    },
+    {
+      "name": "idx_done_of",
+      "value": "%d of %d done"
+    },
+    {
+      "name": "idx_btn_account",
+      "value": "Account"
+    },
+    {
+      "name": "idx_btn_reminder",
+      "value": "Reminders"
+    },
+    {
+      "name": "idx_btn_devices",
+      "value": "Devices"
+    },
+    {
+      "name": "idx_btn_cloud",
+      "value": "Cloud"
+    },
+    {
+      "name": "idx_btn_stats",
+      "value": "Stats"
+    },
+    {
+      "name": "idx_btn_sync",
+      "value": "Sync"
+    },
+    {
+      "name": "idx_search_ph",
+      "value": "Search title or description"
+    },
+    {
+      "name": "idx_no_match",
+      "value": "No task matches “%s”"
+    },
+    {
+      "name": "idx_item_meta",
+      "value": "%s · %d min"
+    },
+    {
+      "name": "idx_done",
+      "value": "Done"
+    },
+    {
+      "name": "idx_merge_suffix",
+      "value": " (merged %d local)"
+    },
+    {
+      "name": "idx_synced_agc",
+      "value": "AGC %d lessons, %d of %d done"
+    },
+    {
+      "name": "idx_synced_cloud",
+      "value": "Self-hosted cloud %d lessons, %d of %d done"
+    },
+    {
+      "name": "idx_offline_cache",
+      "value": "Cloud unreachable — using the offline list (%d lessons, cached %s)"
+    },
+    {
+      "name": "idx_err_cloud",
+      "value": "Cloud unreachable: %s"
+    },
+    {
+      "name": "idx_sync_ok",
+      "value": "Sync succeeded, %d item(s)"
+    },
+    {
+      "name": "idx_sync_fail_keep_local",
+      "value": "Sync failed — local data kept"
+    },
+    {
+      "name": "idx_tip_revoked",
+      "value": "Session revoked — sign in again"
+    },
+    {
+      "name": "idx_tip_no_login",
+      "value": "Not signed in — tap Account first"
+    },
+    {
+      "name": "idx_store_unavailable",
+      "value": "Local storage unavailable — check-ins will not be saved"
     }
   ]
 }

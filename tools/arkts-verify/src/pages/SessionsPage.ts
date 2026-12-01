@@ -1,4 +1,5 @@
-import { cloudSessions, cloudRevokeSession, deleteAccount, SessionInfo } from 'libcommon';
+import { common } from '@kit.AbilityKit';
+import { cloudSessions, cloudRevokeSession, deleteAccount, SessionInfo, tr, trArgs } from 'libcommon';
 
 // 登录设备页：列出所有会话，标出本机，可逐个踢掉。踢自己等于登出
 
@@ -15,6 +16,10 @@ export class SessionsPage {
   pw: string = '';
   deleting: boolean = false;
 
+  private ctx(): common.Context {
+    return this.getUIContext().getHostContext() as common.Context;
+  }
+
   aboutToAppear(): void {
     this.load();
   }
@@ -25,7 +30,7 @@ export class SessionsPage {
     try {
       this.list = await cloudSessions();
     } catch (e) {
-      this.tip = '读取失败：' + (e as Error).message;
+      this.tip = trArgs(this.ctx(), $r('app.string.sess_err_load'), [(e as Error).message]);
     } finally {
       this.loading = false;
     }
@@ -34,28 +39,30 @@ export class SessionsPage {
   async kick(item: SessionInfo): Promise<void> {
     try {
       const ok: boolean = await cloudRevokeSession(item.sid);
-      this.tip = ok ? '已退出 ' + item.device : '退出失败';
+      this.tip = ok
+        ? trArgs(this.ctx(), $r('app.string.sess_kicked'), [item.device])
+        : tr(this.ctx(), $r('app.string.sess_kick_fail'));
       await this.load();
     } catch (e) {
-      this.tip = '退出失败：' + (e as Error).message;
+      this.tip = trArgs(this.ctx(), $r('app.string.sess_err_kick'), [(e as Error).message]);
     }
   }
 
   async doDelete(): Promise<void> {
     if (this.pw.length < 8) {
-      this.tip = '请输入登录密码再确认';
+      this.tip = tr(this.ctx(), $r('app.string.sess_need_pw'));
       return;
     }
     this.deleting = true;
     this.tip = '';
     try {
       const d = await deleteAccount(this.pw);
-      this.tip = '账号已注销：清掉 ' + d.sessions + ' 个会话、' + d.blobs + ' 个对象，请重新登录或注册';
+      this.tip = trArgs(this.ctx(), $r('app.string.sess_deleted'), [d.sessions, d.blobs]);
       this.showDelete = false;
       this.pw = '';
       this.list = [];
     } catch (e) {
-      this.tip = '注销失败：' + (e as Error).message;
+      this.tip = trArgs(this.ctx(), $r('app.string.sess_err_delete'), [(e as Error).message]);
     } finally {
       this.deleting = false;
     }
@@ -65,26 +72,26 @@ export class SessionsPage {
   ago(ms: number): string {
     const diff: number = Date.now() - ms;
     if (diff < 60000) {
-      return '刚刚';
+      return tr(this.ctx(), $r('app.string.sess_ago_now'));
     }
     if (diff < 3600000) {
-      return Math.floor(diff / 60000) + ' 分钟前';
+      return trArgs(this.ctx(), $r('app.string.sess_ago_min'), [Math.floor(diff / 60000)]);
     }
     if (diff < 86400000) {
-      return Math.floor(diff / 3600000) + ' 小时前';
+      return trArgs(this.ctx(), $r('app.string.sess_ago_hour'), [Math.floor(diff / 3600000)]);
     }
-    return Math.floor(diff / 86400000) + ' 天前';
+    return trArgs(this.ctx(), $r('app.string.sess_ago_day'), [Math.floor(diff / 86400000)]);
   }
 
   build() {
     __ui(NavDestination(), (() => {
       __ui(Column({ space: 14 }), (() => {
         __ui(Row(), (() => {
-          Text('共 ' + this.list.length + ' 台设备')
+          Text(trArgs(this.ctx(), $r('app.string.sess_count'), [this.list.length]))
             .fontSize(13)
             .fontColor('#6B7280')
             .layoutWeight(1)
-          Button('刷新')
+          Button($r('app.string.sess_refresh'))
             .height(30)
             .fontSize(12)
             .backgroundColor('#FFFFFF')
@@ -116,7 +123,7 @@ export class SessionsPage {
                     .fontWeight(FontWeight.Medium)
                     .layoutWeight(1)
                   if (item.current) {
-                    Text('本机')
+                    Text($r('app.string.sess_this'))
                       .fontSize(11)
                       .fontColor('#2A6399')
                       .backgroundColor('#EEF3FA')
@@ -126,13 +133,15 @@ export class SessionsPage {
                 }))
                 .width('100%')
 
-                Text((item.ip !== '' ? item.ip + ' · ' : '') + this.ago(item.lastSeen) + '活跃')
+                Text(item.ip !== ''
+                    ? trArgs(this.ctx(), $r('app.string.sess_active_with_ip'), [item.ip, this.ago(item.lastSeen)])
+                    : trArgs(this.ctx(), $r('app.string.sess_active'), [this.ago(item.lastSeen)]))
                   .fontSize(12)
                   .fontColor('#6B7280')
                   .width('100%')
 
                 __ui(Row(), (() => {
-                  Button(item.current ? '退出本机' : '踢下线')
+                  Button(item.current ? $r('app.string.sess_btn_out_here') : $r('app.string.sess_btn_kick'))
                     .height(28)
                     .fontSize(12)
                     .backgroundColor(item.current ? '#FDECEC' : '#F3F4F6')
@@ -157,7 +166,7 @@ export class SessionsPage {
         .scrollBar(BarState.Off)
 
         if (this.list.length === 0 && !this.loading) {
-          Text('没有活跃会话，先点首页「云端同步」登录一次')
+          Text($r('app.string.sess_empty'))
             .fontSize(12)
             .fontColor('#6B7280')
             .width('100%')
@@ -165,14 +174,14 @@ export class SessionsPage {
 
         Divider().color('#E2DFD6').width('100%')
 
-        Text('危险区')
+        Text($r('app.string.sess_danger'))
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
           .fontColor('#B42318')
           .width('100%')
 
         if (!this.showDelete) {
-          Button('注销账号')
+          Button($r('app.string.sess_btn_delete'))
             .height(34)
             .fontSize(13)
             .backgroundColor('#FDECEC')
@@ -182,11 +191,11 @@ export class SessionsPage {
               this.tip = '';
             })
         } else {
-          Text('注销后账号、全部会话、学习进度与上传对象会立即删除，且无法恢复。同名可重新注册，但旧数据不会回来。')
+          Text($r('app.string.sess_delete_warn'))
             .fontSize(12)
             .fontColor('#B42318')
             .width('100%')
-          TextInput({ placeholder: '输入登录密码确认', text: this.pw })
+          TextInput({ placeholder: $r('app.string.sess_ph_pw'), text: this.pw })
             .type(InputType.Password)
             .height(40)
             .fontSize(13)
@@ -195,7 +204,7 @@ export class SessionsPage {
               this.pw = v;
             })
           __ui(Row({ space: 10 }), (() => {
-            Button('取消')
+            Button($r('app.string.sess_btn_cancel'))
               .height(32)
               .fontSize(12)
               .backgroundColor('#F3F4F6')
@@ -204,7 +213,7 @@ export class SessionsPage {
                 this.showDelete = false;
                 this.pw = '';
               })
-            Button(this.deleting ? '注销中…' : '确认注销')
+            Button(this.deleting ? $r('app.string.sess_btn_deleting') : $r('app.string.sess_btn_confirm'))
               .height(32)
               .fontSize(12)
               .enabled(!this.deleting)
@@ -223,7 +232,7 @@ export class SessionsPage {
       .padding(16)
       .alignItems(HorizontalAlign.Start)
     }))
-    .title('登录设备')
+    .title($r('app.string.sess_title'))
     .hideTitleBar(false)
     .backgroundColor('#F4F3EE')
     .width('100%')

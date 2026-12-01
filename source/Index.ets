@@ -10,7 +10,7 @@ import { SessionsPage } from './SessionsPage';
 import { LoginPage } from './LoginPage';
 import { ReminderPage } from './ReminderPage';
 import { isLoggedIn, loggedUser, isRevoked } from 'libcommon';
-import { mergeDoneIds, MergeResult, judgeCache, cacheAgeText, CacheState, CachedLessons } from 'libcommon';
+import { mergeDoneIds, MergeResult, judgeCache, cacheAgeText, CacheState, CachedLessons, tr, trArgs } from 'libcommon';
 
 @Entry
 @Component
@@ -52,6 +52,10 @@ struct Index {
 
   @State doneIds: number[] = [];
   @State syncing: boolean = false;
+
+  private ctx(): common.Context {
+    return this.getUIContext().getHostContext() as common.Context;
+  }
   @State tip: string = '';
   // 第 5 课新增：搜索关键词
   @State keyword: string = '';
@@ -67,7 +71,7 @@ struct Index {
       await this.store.init(ctx);
       this.doneIds = await this.store.loadDoneIds();
     } catch (e) {
-      this.tip = '本地存储不可用，打卡状态将不保存';
+      this.tip = tr(this.ctx(), $r('app.string.idx_store_unavailable'));
     }
   }
 
@@ -98,9 +102,9 @@ struct Index {
         });
       }
       this.items = mapped;
-      this.tip = '同步成功，共 ' + mapped.length + ' 条';
+      this.tip = trArgs(this.ctx(), $r('app.string.idx_sync_ok'), [mapped.length]);
     } catch (e) {
-      this.tip = '同步失败，已保留本地数据';
+      this.tip = tr(this.ctx(), $r('app.string.idx_sync_fail_keep_local'));
     } finally {
       this.syncing = false;
     }
@@ -149,7 +153,9 @@ struct Index {
   // 一条业务代码，两种托管：有 agconnect-services.json 走 AGC，没有走自建云
   async syncFromOwnCloud(): Promise<void> {
     if (!isLoggedIn()) {
-      this.tip = isRevoked() ? '会话已被吊销，请重新登录' : '还没登录，先点「账号」';
+      this.tip = isRevoked()
+        ? tr(this.ctx(), $r('app.string.idx_tip_revoked'))
+        : tr(this.ctx(), $r('app.string.idx_tip_no_login'));
       this.pageStack.pushPath({ name: 'login' });
       return;
     }
@@ -179,18 +185,21 @@ struct Index {
       await this.store.saveLessonsCache(mapped);
       if (merged.addedFromRemote > 0 || merged.keptLocalOnly > 0) {
         await pushProgressMerged(merged.done);
-        this.tip = this.tip + '（合并本地 +' + merged.keptLocalOnly.toString() + '）';
+        this.tip = this.tip + trArgs(this.ctx(), $r('app.string.idx_merge_suffix'), [merged.keptLocalOnly]);
       }
-      this.tip = (useAgc ? 'AGC ' : '自建云 ') + mapped.length + ' 课，已完成 ' + progress.done.length + ' / ' + progress.total;
+      this.tip = useAgc
+        ? trArgs(this.ctx(), $r('app.string.idx_synced_agc'), [mapped.length, progress.done.length, progress.total])
+        : trArgs(this.ctx(), $r('app.string.idx_synced_cloud'), [mapped.length, progress.done.length, progress.total]);
     } catch (e) {
       // 弱网/断网：先看本地课表缓存，能用就让用户继续干活，别给一片空白
       const cache: CachedLessons = await this.store.loadLessonsCache();
       const state: CacheState = judgeCache(cache.items.length, cache.savedAt, Date.now(), 7 * 24 * 3600 * 1000);
       if (state.usable) {
         this.items = cache.items;
-        this.tip = '云连接失败，已用离线课表（' + cache.items.length.toString() + ' 课，缓存于 ' + cacheAgeText(cache.savedAt, Date.now()) + '）';
+        this.tip = trArgs(this.ctx(), $r('app.string.idx_offline_cache'),
+          [cache.items.length, cacheAgeText(cache.savedAt, Date.now())]);
       } else {
-        this.tip = '云连接失败：' + (e as Error).message;
+        this.tip = trArgs(this.ctx(), $r('app.string.idx_err_cloud'), [(e as Error).message]);
       }
     } finally {
       this.syncing = false;
@@ -202,11 +211,11 @@ struct Index {
       Column() {
         Row() {
           Column({ space: 2 }) {
-            Text('鸿蒙学习打卡')
+            Text($r('app.string.idx_title'))
               .fontSize(22)
               .fontWeight(FontWeight.Bold)
               .width('100%')
-            Text('已完成 ' + this.doneIds.length + ' / ' + this.items.length)
+            Text(trArgs(this.ctx(), $r('app.string.idx_done_of'), [this.doneIds.length, this.items.length]))
               .fontSize(12)
               .fontColor('#6B7280')
               .width('100%')
@@ -214,7 +223,7 @@ struct Index {
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
-          Button(isLoggedIn() ? loggedUser() : '账号')
+          Button(isLoggedIn() ? loggedUser() : tr(this.ctx(), $r('app.string.idx_btn_account')))
             .height(32)
             .fontSize(12)
             .backgroundColor('#FFFFFF')
@@ -224,7 +233,7 @@ struct Index {
               this.pageStack.pushPath({ name: 'login' });
             })
 
-          Button('提醒')
+          Button($r('app.string.idx_btn_reminder'))
             .height(32)
             .fontSize(12)
             .backgroundColor('#FFFFFF')
@@ -234,7 +243,7 @@ struct Index {
               this.pageStack.pushPath({ name: 'reminder' });
             })
 
-          Button('设备')
+          Button($r('app.string.idx_btn_devices'))
             .height(32)
             .fontSize(12)
             .backgroundColor('#FFFFFF')
@@ -244,7 +253,7 @@ struct Index {
               this.pageStack.pushPath({ name: 'sessions' });
             })
 
-          Button('自建云')
+          Button($r('app.string.idx_btn_cloud'))
             .height(32)
             .fontSize(12)
             .backgroundColor('#FFFFFF')
@@ -254,7 +263,7 @@ struct Index {
               this.syncFromOwnCloud();
             })
 
-          Button('统计')
+          Button($r('app.string.idx_btn_stats'))
             .height(32)
             .fontSize(12)
             .backgroundColor('#FFFFFF')
@@ -270,7 +279,7 @@ struct Index {
               .height(24)
               .color('#4A90D9')
           } else {
-            Button('云端同步')
+            Button($r('app.string.idx_btn_sync'))
               .height(32)
               .fontSize(12)
               .backgroundColor('#EEF3FA')
@@ -284,7 +293,7 @@ struct Index {
         .margin({ bottom: 8 })
 
         // 第 5 课：搜索框
-        Search({ value: this.keyword, placeholder: '搜索任务名或描述' })
+        Search({ value: this.keyword, placeholder: tr(this.ctx(), $r('app.string.idx_search_ph')) })
           .height(36)
           .placeholderColor('#9CA3AF')
           .backgroundColor('#FFFFFF')
@@ -305,7 +314,7 @@ struct Index {
         }
 
         if (this.visible().length === 0) {
-          Text('没有匹配“' + this.keyword + '”的任务')
+          Text(trArgs(this.ctx(), $r('app.string.idx_no_match'), [this.keyword]))
             .fontSize(13)
             .fontColor('#9CA3AF')
             .width('100%')
@@ -321,7 +330,7 @@ struct Index {
                       .fontSize(15)
                       .fontWeight(FontWeight.Medium)
                       .width('100%')
-                    Text(it.chapter + ' · ' + it.minutes + ' 分钟')
+                    Text(trArgs(this.ctx(), $r('app.string.idx_item_meta'), [it.chapter, it.minutes]))
                       .fontSize(12)
                       .fontColor('#6B7280')
                       .width('100%')
@@ -329,7 +338,7 @@ struct Index {
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1)
 
-                  Text(this.doneIds.includes(it.id) ? '已打卡' : '›')
+                  Text(this.doneIds.includes(it.id) ? tr(this.ctx(), $r('app.string.idx_done')) : '›')
                     .fontSize(this.doneIds.includes(it.id) ? 12 : 22)
                     .fontColor(this.doneIds.includes(it.id) ? '#52C41A' : '#9CA3AF')
                 }
@@ -359,7 +368,7 @@ struct Index {
       .alignItems(HorizontalAlign.Start)
     }
     .navDestination(this.PageMap)
-    .title('学习打卡')
+    .title($r('app.string.idx_page_title'))
     .titleMode(NavigationTitleMode.Mini)
     .mode(NavigationMode.Stack)
     .backgroundColor('#F4F3EE')

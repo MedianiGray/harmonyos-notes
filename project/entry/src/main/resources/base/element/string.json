@@ -155,6 +155,346 @@
     {
       "name": "detail_back",
       "value": "返回上一页"
+    },
+    {
+      "name": "login_tip_revoked",
+      "value": "会话已被吊销（被踢下线或改了密码），请重新登录"
+    },
+    {
+      "name": "login_tip_registered",
+      "value": "注册成功，用同一组账号密码登录"
+    },
+    {
+      "name": "login_tip_changed",
+      "value": "密码已改，所有设备已下线，请重新登录"
+    },
+    {
+      "name": "login_tip_ok",
+      "value": "登录成功"
+    },
+    {
+      "name": "login_tip_logout",
+      "value": "已登出本机"
+    },
+    {
+      "name": "rem_title",
+      "value": "打卡提醒"
+    },
+    {
+      "name": "rem_perm_unchecked",
+      "value": "未检查"
+    },
+    {
+      "name": "rem_perm_ok",
+      "value": "已授权"
+    },
+    {
+      "name": "rem_perm_no",
+      "value": "未授权"
+    },
+    {
+      "name": "rem_perm_no_degraded",
+      "value": "未授权（已降级为页内提示）"
+    },
+    {
+      "name": "rem_perm_line",
+      "value": "通知权限：%s"
+    },
+    {
+      "name": "rem_tip_note_on",
+      "value": "通知已打开"
+    },
+    {
+      "name": "rem_tip_note_off",
+      "value": "你拒绝了通知，提醒只能显示在本页"
+    },
+    {
+      "name": "rem_tip_bad_time",
+      "value": "时间要是 0-23 时、0-59 分"
+    },
+    {
+      "name": "rem_tip_need_perm",
+      "value": "通知没开，先点「申请通知权限」"
+    },
+    {
+      "name": "rem_notice_title",
+      "value": "该打卡了"
+    },
+    {
+      "name": "rem_notice_body",
+      "value": "今天的学习任务还没完成"
+    },
+    {
+      "name": "rem_tip_registered",
+      "value": "已登记 #%d，约 %d 小时后触发"
+    },
+    {
+      "name": "rem_tip_reg_fail",
+      "value": "登记失败：%s"
+    },
+    {
+      "name": "rem_tip_cleared",
+      "value": "已清空全部提醒"
+    },
+    {
+      "name": "rem_tip_clear_fail",
+      "value": "清空失败"
+    },
+    {
+      "name": "rem_tip_task_stopped",
+      "value": "后台任务已停"
+    },
+    {
+      "name": "rem_tip_task_started",
+      "value": "后台任务已起，10 分钟后自动停"
+    },
+    {
+      "name": "rem_tip_task_fail",
+      "value": "申请失败，可能有别的任务在跑"
+    },
+    {
+      "name": "rem_label_daily",
+      "value": "每天"
+    },
+    {
+      "name": "rem_label_hour",
+      "value": "时"
+    },
+    {
+      "name": "rem_label_minute",
+      "value": "分"
+    },
+    {
+      "name": "rem_registered_line",
+      "value": "已登记提醒：%d 条"
+    },
+    {
+      "name": "rem_btn_check",
+      "value": "检查"
+    },
+    {
+      "name": "rem_btn_ask",
+      "value": "申请"
+    },
+    {
+      "name": "rem_btn_register",
+      "value": "登记每日提醒"
+    },
+    {
+      "name": "rem_btn_clear",
+      "value": "清空全部提醒"
+    },
+    {
+      "name": "rem_btn_task_stop",
+      "value": "停止后台任务"
+    },
+    {
+      "name": "rem_btn_task_start",
+      "value": "开始后台任务（10 分钟）"
+    },
+    {
+      "name": "rem_hint_agent",
+      "value": "提醒由系统代理托管，应用退到后台也会响；通知被拒后只剩页内提示"
+    },
+    {
+      "name": "sess_title",
+      "value": "登录设备"
+    },
+    {
+      "name": "sess_count",
+      "value": "共 %d 台设备"
+    },
+    {
+      "name": "sess_refresh",
+      "value": "刷新"
+    },
+    {
+      "name": "sess_this",
+      "value": "本机"
+    },
+    {
+      "name": "sess_active",
+      "value": "%s活跃"
+    },
+    {
+      "name": "sess_active_with_ip",
+      "value": "%s · %s活跃"
+    },
+    {
+      "name": "sess_ago_now",
+      "value": "刚刚"
+    },
+    {
+      "name": "sess_ago_min",
+      "value": "%d 分钟前"
+    },
+    {
+      "name": "sess_ago_hour",
+      "value": "%d 小时前"
+    },
+    {
+      "name": "sess_ago_day",
+      "value": "%d 天前"
+    },
+    {
+      "name": "sess_btn_out_here",
+      "value": "退出本机"
+    },
+    {
+      "name": "sess_btn_kick",
+      "value": "踢下线"
+    },
+    {
+      "name": "sess_empty",
+      "value": "没有活跃会话，先点首页「云端同步」登录一次"
+    },
+    {
+      "name": "sess_danger",
+      "value": "危险区"
+    },
+    {
+      "name": "sess_btn_delete",
+      "value": "注销账号"
+    },
+    {
+      "name": "sess_delete_warn",
+      "value": "注销后账号、全部会话、学习进度与上传对象会立即删除，且无法恢复。同名可重新注册，但旧数据不会回来。"
+    },
+    {
+      "name": "sess_ph_pw",
+      "value": "输入登录密码确认"
+    },
+    {
+      "name": "sess_btn_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "sess_btn_deleting",
+      "value": "注销中…"
+    },
+    {
+      "name": "sess_btn_confirm",
+      "value": "确认注销"
+    },
+    {
+      "name": "sess_err_load",
+      "value": "读取失败：%s"
+    },
+    {
+      "name": "sess_kicked",
+      "value": "已退出 %s"
+    },
+    {
+      "name": "sess_kick_fail",
+      "value": "退出失败"
+    },
+    {
+      "name": "sess_err_kick",
+      "value": "退出失败：%s"
+    },
+    {
+      "name": "sess_need_pw",
+      "value": "请输入登录密码再确认"
+    },
+    {
+      "name": "sess_deleted",
+      "value": "账号已注销：清掉 %d 个会话、%d 个对象，请重新登录或注册"
+    },
+    {
+      "name": "sess_err_delete",
+      "value": "注销失败：%s"
+    },
+    {
+      "name": "idx_title",
+      "value": "鸿蒙学习打卡"
+    },
+    {
+      "name": "idx_page_title",
+      "value": "学习打卡"
+    },
+    {
+      "name": "idx_done_of",
+      "value": "已完成 %d / %d"
+    },
+    {
+      "name": "idx_btn_account",
+      "value": "账号"
+    },
+    {
+      "name": "idx_btn_reminder",
+      "value": "提醒"
+    },
+    {
+      "name": "idx_btn_devices",
+      "value": "设备"
+    },
+    {
+      "name": "idx_btn_cloud",
+      "value": "自建云"
+    },
+    {
+      "name": "idx_btn_stats",
+      "value": "统计"
+    },
+    {
+      "name": "idx_btn_sync",
+      "value": "云端同步"
+    },
+    {
+      "name": "idx_search_ph",
+      "value": "搜索任务名或描述"
+    },
+    {
+      "name": "idx_no_match",
+      "value": "没有匹配“%s”的任务"
+    },
+    {
+      "name": "idx_item_meta",
+      "value": "%s · %d 分钟"
+    },
+    {
+      "name": "idx_done",
+      "value": "已打卡"
+    },
+    {
+      "name": "idx_merge_suffix",
+      "value": "（合并本地 +%d）"
+    },
+    {
+      "name": "idx_synced_agc",
+      "value": "AGC %d 课，已完成 %d / %d"
+    },
+    {
+      "name": "idx_synced_cloud",
+      "value": "自建云 %d 课，已完成 %d / %d"
+    },
+    {
+      "name": "idx_offline_cache",
+      "value": "云连接失败，已用离线课表（%d 课，缓存于 %s）"
+    },
+    {
+      "name": "idx_err_cloud",
+      "value": "云连接失败：%s"
+    },
+    {
+      "name": "idx_sync_ok",
+      "value": "同步成功，共 %d 条"
+    },
+    {
+      "name": "idx_sync_fail_keep_local",
+      "value": "同步失败，已保留本地数据"
+    },
+    {
+      "name": "idx_tip_revoked",
+      "value": "会话已被吊销，请重新登录"
+    },
+    {
+      "name": "idx_tip_no_login",
+      "value": "还没登录，先点「账号」"
+    },
+    {
+      "name": "idx_store_unavailable",
+      "value": "本地存储不可用，打卡状态将不保存"
     }
   ]
 }

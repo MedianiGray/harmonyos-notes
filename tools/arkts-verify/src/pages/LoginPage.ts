@@ -1,4 +1,5 @@
-import { login, register, logout, changePassword, isLoggedIn, loggedUser, isRevoked } from 'libcommon';
+import { common } from '@kit.AbilityKit';
+import { login, register, logout, changePassword, isLoggedIn, loggedUser, isRevoked, tr } from 'libcommon';
 
 // 账号页：登录 / 注册 / 改密三态合一。包体里不再有任何硬编码密码
 
@@ -19,28 +20,30 @@ export class LoginPage {
   aboutToAppear(): void {
     this.who = loggedUser();
     this.logged = isLoggedIn();
+    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
     if (isRevoked()) {
-      this.tip = '会话已被吊销（被踢下线或改了密码），请重新登录';
+      this.tip = tr(ctx, $r('app.string.login_tip_revoked'));
     }
   }
 
   async submit(): Promise<void> {
+    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
     this.busy = true;
     this.tip = '';
     try {
       if (this.mode === 'register') {
         await register(this.user, this.password, this.invite);
-        this.tip = '注册成功，用同一组账号密码登录';
+        this.tip = tr(ctx, $r('app.string.login_tip_registered'));
         this.mode = 'login';
       } else if (this.mode === 'change') {
         await changePassword(this.password, this.invite);
-        this.tip = '密码已改，所有设备已下线，请重新登录';
+        this.tip = tr(ctx, $r('app.string.login_tip_changed'));
         this.mode = 'login';
       } else {
         await login(this.user, this.password);
         this.logged = true;
         this.who = loggedUser();
-        this.tip = '登录成功';
+        this.tip = tr(ctx, $r('app.string.login_tip_ok'));
         this.stack.pop();
       }
     } catch (e) {
@@ -54,7 +57,8 @@ export class LoginPage {
     await logout();
     this.logged = false;
     this.who = '';
-    this.tip = '已登出本机';
+    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
+    this.tip = tr(ctx, $r('app.string.login_tip_logout'));
   }
 
   

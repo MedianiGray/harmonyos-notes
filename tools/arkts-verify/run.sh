@@ -27,6 +27,7 @@ mkdir -p "$HERE/src/model" "$HERE/src/common" "$HERE/src/pages" "$HERE/src/entry
 place() { [ -f "$SRC/$1.ets" ] && node "$HERE/convert.mjs" "$SRC/$1.ets" "$HERE/src/$(dirname "$2")" >/dev/null; }
 place StudyItem model/StudyItem
 place Store common/Store
+place I18n common/I18n
 place RemoteLessons common/RemoteLessons
 place Progress common/Progress
 place CloudClient common/CloudClient
@@ -48,6 +49,7 @@ place WidgetCard widget/pages/WidgetCard
 # HAR 出口等价：页面的 import 来自 'libcommon'，这里造一个同名的桶文件指向降级后的 .ts
 {
   printf "export * from './common/Store';\n"
+  printf "export * from './common/I18n';\n"
   printf "export * from './model/StudyItem';\n"
   printf "export * from './common/Progress';\n"
   printf "export * from './common/RemoteLessons';\n"

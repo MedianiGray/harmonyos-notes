@@ -1,4 +1,5 @@
 export * from './common/Store';
+export * from './common/I18n';
 export * from './model/StudyItem';
 export * from './common/Progress';
 export * from './common/RemoteLessons';
