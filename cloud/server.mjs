@@ -1,23 +1,66 @@
-// 极简“云”：云函数 + 云数据库 + 云存储，零第三方依赖，JSON 文件做持久化
-// 只为验证端到端链路，不做生产设计（无并发控制、无备份、无 HTTPS）
+// 极简“云”：云函数 + 云数据库 + 云存储 + 身份层，零第三方依赖
+// 身份层刻意与 AGC 同构：非对称签名的 access/refresh 双 token、会话表、版本号吊销
+// 仍不做生产设计（单进程、JSON 文件、无并发控制、无 HTTPS）
 import { createServer } from 'node:http'
-import { createHmac, timingSafeEqual, scryptSync, randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import crypto from 'node:crypto'
 
 const PORT = Number(process.env.PORT || 8787)
-const AUTH_SECRET = process.env.AUTH_SECRET || 'demo-secret-change-me'
-const INVITE_CODE = process.env.INVITE_CODE || 'harmony-2026'  // 注册门槛：没有邀请码就不发账号
-const TOKEN_TTL = 2 * 60 * 60 * 1000   // 2 小时
+const INVITE_CODE = process.env.INVITE_CODE || 'harmony-2026'
+const ACCESS_TTL = Number(process.env.ACCESS_TTL || 15 * 60 * 1000)          // 15 分钟
+const REFRESH_TTL = Number(process.env.REFRESH_TTL || 7 * 24 * 3600 * 1000)  // 7 天
 const ROOT = new URL('.', import.meta.url).pathname
 const DB_FILE = join(ROOT, 'data.json')
 const BLOB_DIR = join(ROOT, 'blobs')
+const KEY_DIR = join(ROOT, 'keys')
 mkdirSync(BLOB_DIR, { recursive: true })
+mkdirSync(KEY_DIR, { recursive: true })
+
+// —— 签名密钥：首启自生成 Ed25519 并落盘，kid 取公钥指纹前 8 位（为日后轮换留位）
+const loadKeys = () => {
+  const privFile = join(KEY_DIR, 'ed25519.pem')
+  const pubFile = join(KEY_DIR, 'ed25519.pub.pem')
+  if (existsSync(privFile) && existsSync(pubFile)) {
+    return { privateKey: readFileSync(privFile, 'utf8'), publicKey: readFileSync(pubFile, 'utf8') }
+  }
+  const pair = crypto.generateKeyPairSync('ed25519')
+  const privPem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' })
+  const pubPem = pair.publicKey.export({ type: 'spki', format: 'pem' })
+  writeFileSync(privFile, privPem, { mode: 0o600 })
+  writeFileSync(pubFile, pubPem)
+  return { privateKey: privPem, publicKey: pubPem }
+}
+const KEYS = loadKeys()
+const KID = crypto.createHash('sha256').update(KEYS.publicKey).digest('hex').slice(0, 8)
+const PRIV = crypto.createPrivateKey(KEYS.privateKey)
+
+const b64 = (buf) => Buffer.from(buf).toString('base64url')
+// 签的只是 claims 本身：验签方拿公钥即可独立验证，不需要共享任何秘密
+const seal = (claims) => {
+  const body = b64(JSON.stringify(claims))
+  const sig = crypto.sign(null, Buffer.from(body), PRIV).toString('base64url')
+  return `${body}.${sig}`
+}
+const openToken = (token) => {
+  if (typeof token !== 'string' || token.indexOf('.') < 0) return null
+  const i = token.lastIndexOf('.')
+  const body = token.slice(0, i)
+  const sig = token.slice(i + 1)
+  try {
+    const ok = crypto.verify(null, Buffer.from(body), crypto.createPublicKey(KEYS.publicKey), Buffer.from(sig, 'base64url'))
+    if (!ok) return null
+    return JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))
+  } catch { return null }
+}
 
 const load = () => {
   const db = existsSync(DB_FILE) ? JSON.parse(readFileSync(DB_FILE, 'utf8')) : {}
   if (!db.users) db.users = {}
   if (!db.accounts) db.accounts = {}
+  if (!db.sessions) db.sessions = {}
+  // 兼容旧库：老账号没有 tokenVersion，补 0，否则版本号 +1 会变 NaN
+  for (const acc of Object.values(db.accounts)) if (typeof acc.tokenVersion !== 'number') acc.tokenVersion = 0
   return db
 }
 const save = (db) => writeFileSync(DB_FILE, JSON.stringify(db, null, 2))
@@ -32,46 +75,6 @@ const LESSONS = [
   { id: 6, title: '让代码被真正校验', minutes: 30, chapter: '工程' },
 ]
 
-// —— 鉴权：服务端签发 token，客户端只持有 token，不再共享一把 key
-const b64 = (buf) => Buffer.from(buf).toString('base64url')
-const sign = (payload) => createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url')
-const issue = (uid, role) => {
-  const exp = Date.now() + TOKEN_TTL
-  const body = b64(JSON.stringify({ sub: uid, role, exp }))
-  return { token: `${body}.${sign(body)}`, expiresAt: exp, user: uid, role }
-}
-
-// —— 口令存储：scrypt + 每账号随机盐，库里不存明文，也不存可逆密文
-const hashPw = (pw, salt) => scryptSync(pw, salt, 32).toString('base64url')
-const equalPw = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
-
-// —— 登录限流：同一账号连续失败 5 次锁 60 秒，防暴力猜
-const fails = new Map()
-const lockedUntil = (uid) => {
-  const r = fails.get(uid)
-  return r && r.until > Date.now() ? r.until : 0
-}
-const noteFail = (uid) => {
-  const r = fails.get(uid) || { count: 0, until: 0 }
-  r.count += 1
-  if (r.count >= 5) { r.until = Date.now() + 60 * 1000; r.count = 0 }
-  fails.set(uid, r)
-}
-// 验签 + 过期，返回 uid；任一不过返回 null
-const verify = (token) => {
-  if (typeof token !== 'string' || token.indexOf('.') < 0) return null
-  const i = token.lastIndexOf('.')
-  const body = token.slice(0, i)
-  const sig = token.slice(i + 1)
-  const want = sign(body)
-  if (sig.length !== want.length) return null
-  if (!timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return null
-  let claims
-  try { claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) } catch { return null }
-  if (!claims || typeof claims.exp !== 'number' || claims.exp < Date.now()) return null
-  return typeof claims.sub === 'string' ? { uid: claims.sub, role: claims.role || 'student' } : null
-}
-
 const send = (res, code, body) => {
   const data = typeof body === 'string' ? body : JSON.stringify(body)
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' })
@@ -83,98 +86,180 @@ const readJson = (req) => new Promise((resolve) => {
   req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}) } catch { resolve({}) } })
 })
 
+// —— 口令：scrypt + 每账号随机盐
+const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('base64url')
+const equalPw = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
+
+// —— 登录限流：同账号连错 5 次锁 60 秒
+const fails = new Map()
+const lockedUntil = (uid) => { const r = fails.get(uid); return r && r.until > Date.now() ? r.until : 0 }
+const noteFail = (uid) => {
+  const r = fails.get(uid) || { count: 0, until: 0 }
+  r.count += 1
+  if (r.count >= 5) { r.until = Date.now() + 60 * 1000; r.count = 0 }
+  fails.set(uid, r)
+}
+
+const newId = (n = 12) => crypto.randomBytes(n).toString('base64url')
+const issuePair = (db, uid, role, sid, device) => {
+  const acc = db.accounts[uid]
+  const sidNow = sid || newId()
+  const jti = newId()
+  db.sessions[sidNow] = {
+    user: uid, jti, device: String(device || 'unknown').slice(0, 32),
+    createdAt: db.sessions[sidNow] ? db.sessions[sidNow].createdAt : Date.now(), lastSeen: Date.now()
+  }
+  const exp = Date.now() + ACCESS_TTL
+  const accessToken = seal({ sub: uid, role, ver: acc.tokenVersion, sid: sidNow, typ: 'access', kid: KID, iat: Date.now(), exp })
+  const refreshToken = seal({ sub: uid, ver: acc.tokenVersion, sid: sidNow, jti, typ: 'refresh', kid: KID, iat: Date.now(), exp: Date.now() + REFRESH_TTL })
+  return { accessToken, refreshToken, expiresAt: exp, user: uid, role, sid: sidNow }
+}
+
+// access 校验：签名 → 类型 → 过期 → 账号在 → 版本未吊销 → 会话在（登出即失效）
+const checkAccess = (db, token) => {
+  const c = openToken(token)
+  if (!c || c.typ !== 'access' || c.exp < Date.now() || c.kid !== KID) return null
+  const acc = db.accounts[c.sub]
+  if (!acc || acc.tokenVersion !== c.ver) return null
+  const s = db.sessions[c.sid]
+  if (!s) return null
+  s.lastSeen = Date.now()
+  return { uid: c.sub, role: c.role, sid: c.sid }
+}
+const bearer = (req) => (req.headers['authorization'] || '').replace(/^Bearer /, '')
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
   const path = url.pathname
   if (req.method === 'OPTIONS') return send(res, 204, '')
-  if (path === '/health') return send(res, 200, { ok: true, ts: Date.now() })
+  if (path === '/health') return send(res, 200, { ok: true, ts: Date.now(), kid: KID })
 
-  // —— 注册：要邀请码，密码走 scrypt 哈希，账号存库
+  // —— 公钥：任何人可下载并独立验签，这是“可验证凭据”，不是共享秘密
+  if (path === '/auth/pubkey') {
+    return send(res, 200, { kid: KID, alg: 'Ed25519', publicKey: KEYS.publicKey })
+  }
+
+  // —— 注册：邀请码 + 口令哈希
   if (path === '/auth/register' && req.method === 'POST') {
     const body = await readJson(req)
     const uid = String(body.user || '').trim()
     const pw = String(body.password || '')
     if (String(body.invite || '') !== INVITE_CODE) return send(res, 403, { error: 'bad_invite' })
     if (!/^[a-z0-9_-]{3,24}$/i.test(uid)) return send(res, 400, { error: 'bad_user' })
-    if (pw.length < 8) return send(res, 400, { error: 'weak_password', hint: '至少 8 位' })
+    if (pw.length < 8) return send(res, 400, { error: 'weak_password' })
     const db = load()
     if (db.accounts[uid]) return send(res, 409, { error: 'user_exists' })
-    const salt = randomBytes(16).toString('base64url')
-    db.accounts[uid] = { salt, hash: hashPw(pw, salt), role: 'student', createdAt: Date.now() }
+    const salt = crypto.randomBytes(16).toString('base64url')
+    db.accounts[uid] = { salt, hash: hashPw(pw, salt), role: 'student', tokenVersion: 0, createdAt: Date.now() }
     save(db)
     return send(res, 201, { user: uid, role: 'student' })
   }
 
-  // —— 登录：账号 + 密码换 token。这是"身份源"的位置，接校园统一认证时换这一段
+  // —— 登录：账号 + 密码 → 双 token
   if (path === '/auth/token' && req.method === 'POST') {
     const body = await readJson(req)
     const uid = String(body.user || '').trim()
     const pw = String(body.password || '')
-    if (lockedUntil(uid) > Date.now()) {
-      return send(res, 429, { error: 'locked', retryAfterMs: lockedUntil(uid) - Date.now() })
-    }
+    if (lockedUntil(uid) > Date.now()) return send(res, 429, { error: 'locked', retryAfterMs: lockedUntil(uid) - Date.now() })
     const db = load()
     const acc = db.accounts[uid]
-    // 账号不存在与密码错误返回同一句，不泄漏"这个账号存不存在"
     if (!acc || !equalPw(acc.hash, hashPw(pw, acc.salt))) {
       noteFail(uid)
       return send(res, 401, { error: 'bad_credentials' })
     }
     fails.delete(uid)
-    return send(res, 200, issue(uid, acc.role))
+    const pair = issuePair(db, uid, acc.role, null, body.device)
+    save(db)
+    return send(res, 200, pair)
   }
 
-  // —— 鉴权：Bearer token，uid 从 token 推出来，不信 query 里的 user
-  const auth = req.headers['authorization'] || ''
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
-  const who = verify(token)
-  if (!who) return send(res, 401, { error: 'unauthorized', hint: '先 POST /auth/token 取 token' })
+  // —— 刷新：旧 refresh 用过即作废（jti 轮换），截获后无法重复使用
+  if (path === '/auth/refresh' && req.method === 'POST') {
+    const c = openToken(String((await readJson(req)).refresh || ''))
+    if (!c || c.typ !== 'refresh' || c.exp < Date.now()) return send(res, 401, { error: 'bad_refresh' })
+    const db = load()
+    const acc = db.accounts[c.sub]
+    const s = db.sessions[c.sid]
+    if (!acc || acc.tokenVersion !== c.ver || !s || s.jti !== c.jti) return send(res, 401, { error: 'refresh_revoked' })
+    const pair = issuePair(db, c.sub, acc.role, c.sid, s.device)
+    save(db)
+    return send(res, 200, pair)
+  }
+
+  // —— 登出：删会话，该设备 refresh 立即失效
+  if (path === '/auth/logout' && req.method === 'POST') {
+    const c = openToken(String((await readJson(req)).refresh || ''))
+    if (c && c.sid) { const db = load(); delete db.sessions[c.sid]; save(db) }
+    return send(res, 200, { ok: true })
+  }
+
+  // —— 全设备下线：版本号 +1，已发 token 一夜作废（换密码/丢设备时用）
+  if (path === '/auth/revoke-all' && req.method === 'POST') {
+    const db = load()
+    const who = checkAccess(db, String((await readJson(req)).access || ''))
+    if (!who) return send(res, 401, { error: 'unauthorized' })
+    db.accounts[who.uid].tokenVersion += 1
+    for (const [sid, s] of Object.entries(db.sessions)) if (s.user === who.uid) delete db.sessions[sid]
+    save(db)
+    return send(res, 200, { ok: true, user: who.uid, tokenVersion: db.accounts[who.uid].tokenVersion })
+  }
+
+  // —— 会话列表：哪些设备还连着
+  if (path === '/auth/sessions' && req.method === 'GET') {
+    const db = load()
+    const who = checkAccess(db, bearer(req))
+    if (!who) return send(res, 401, { error: 'unauthorized' })
+    save(db)
+    const list = Object.entries(db.sessions)
+      .filter(([, s]) => s.user === who.uid)
+      .map(([sid, s]) => ({ sid, device: s.device, createdAt: s.createdAt, lastSeen: s.lastSeen }))
+    return send(res, 200, { user: who.uid, count: list.length, list })
+  }
+
+  // —— 以下业务接口统一 Bearer
+  const db = load()
+  const who = checkAccess(db, bearer(req))
+  if (!who) return send(res, 401, { error: 'unauthorized', hint: 'Bearer <accessToken>' })
+  save(db)
   const uid = who.uid
 
-  const db = load()
-
-  // —— 云函数：课程清单 + 完成态
   if (path === '/fn/lessons' && req.method === 'POST') {
     const u = user(db, uid)
     const list = LESSONS.map(l => ({ ...l, done: u.done.includes(l.id) }))
     return send(res, 200, { requestId: `fn-${Date.now()}`, list })
   }
 
-  // —— 云函数：切换打卡（写库 + 返回全量，保证幂等）
   if (path === '/fn/toggle' && req.method === 'POST') {
     const body = await readJson(req)
     const id = Number(body.lessonId)
-    if (!Number.isInteger(id) || id < 1 || id > LESSONS.length) return send(res, 400, { error: 'bad lessonId' })
     const u = user(db, uid)
-    const has = u.done.includes(id)
-    u.done = has ? u.done.filter(x => x !== id) : [...u.done, id]
+    u.done = u.done.includes(id) ? u.done.filter(x => x !== id) : [...u.done, id].sort((a, b) => a - b)
     u.updatedAt = Date.now()
     save(db)
     return send(res, 200, { requestId: `fn-${Date.now()}`, done: u.done, updatedAt: u.updatedAt })
   }
 
-  // —— 云数据库：直接读一条记录
   if (path === '/db/progress' && req.method === 'GET') {
     const u = user(db, uid)
+    save(db)
     return send(res, 200, { user: uid, done: u.done, updatedAt: u.updatedAt, total: LESSONS.length })
   }
 
-  // —— 云存储：PUT 写对象 / GET 取对象
   if (path.startsWith('/blob/')) {
-    const key = path.slice('/blob/'.length).replace(/[^a-zA-Z0-9._-]/g, '_')
-    const file = join(BLOB_DIR, key)
+    const key = path.slice('/blob/'.length).replace(/[^a-z0-9_-]/gi, '')
+    const file = join(BLOB_DIR, `${uid}-${key}`)
     if (req.method === 'PUT') {
-      const body = await readJson(req)
-      writeFileSync(file, JSON.stringify(body, null, 2))
-      return send(res, 200, { key, bytes: Buffer.byteLength(JSON.stringify(body)) })
+      const raw = await new Promise((resolve) => { let d = ''; req.on('data', c => d += c); req.on('end', () => resolve(d)) })
+      writeFileSync(file, raw)
+      return send(res, 200, { key, bytes: raw.length })
     }
     if (req.method === 'GET') {
-      if (!existsSync(file)) return send(res, 404, { error: 'not found' })
+      if (!existsSync(file)) return send(res, 404, { error: 'not_found' })
       return send(res, 200, readFileSync(file, 'utf8'))
     }
   }
 
-  send(res, 404, { error: 'no route', path })
+  return send(res, 404, { error: 'no_route', path })
 })
 
-server.listen(PORT, () => console.log(`cloud listening on :${PORT}`))
+server.listen(PORT, () => console.log(`cloud listening on :${PORT} kid=${KID}`))

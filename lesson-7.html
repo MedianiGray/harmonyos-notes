@@ -152,6 +152,30 @@ claims = {"sub":"qzy","exp":now+2h}</code></pre>
   <p>客户端对应改成 <code>login(user, password)</code>，并把 401 / 429 分开说人话（"账号或密码不对" / "登录过于频繁"），不再一律"换 token 失败"。</p>
   <p class="note">诚实的边界：这仍是<strong>本地账号库</strong>，不是真身份源。密码写在客户端常量里是演示的权宜，真实项目由登录页输入或走校园统一认证——但这一步把"零门槛签发"关掉了，剩下的只是"身份从哪来"，不再是"有没有门"。</p>
 
+  <h3>再进一步：把身份层做成"非对称 + 可吊销 + 可多端"</h3>
+  <p>本地账号库解决了"有没有门"，但还有三个真问题没答：单密钥签名（服务端自己既签又验，别人无法独立确认）、token 发出去撤不回、多设备分不清。这三条不需要任何第三方，靠密码学就能补齐，而且<strong>形态与 AGC 的 token 一致</strong>：</p>
+  <ul>
+    <li><strong>Ed25519 非对称签名</strong>：首启自生成密钥对落盘 <code>keys/</code>，<code>kid</code> 取公钥指纹前 8 位（<code>fe6d4d69</code>），为日后轮换留位。签的只是 claims 字符串，<code>/auth/pubkey</code> 公开公钥——<strong>任何人都能独立验签，不需要共享任何秘密</strong>。</li>
+    <li><strong>access / refresh 双 token</strong>：access 15 分钟，refresh 7 天。claims 带 <code>sub / role / ver / sid / typ / kid / iat / exp</code>。</li>
+    <li><strong>refresh 轮换</strong>：每次刷新换新 <code>jti</code>，旧 refresh 立即失效，截获了也没法重复用。</li>
+    <li><strong>会话表</strong>：<code>sid</code> 落库，登出即删——该设备的 access 立刻 401，不用等它过期。另有 <code>GET /auth/sessions</code> 列设备。</li>
+    <li><strong>版本号吊销</strong>：<code>POST /auth/revoke-all</code> 把账号 <code>tokenVersion + 1</code>，全线已发 token 一夜作废（换密码 / 丢设备用）。</li>
+  </ul>
+  <p>实测这一组（都跑在真服务上，不是推断）：</p>
+  <table>
+    <tr><th>动作</th><th>结果</th></tr>
+    <tr><td>登录</td><td><code>200</code>，access 257 字符、refresh 269 字符，带 <code>sid</code></td></tr>
+    <tr><td>带 access 调云函数 / 不带</td><td><code>200</code> / <code>401</code></td></tr>
+    <tr><td><strong>只用公钥独立验签</strong></td><td><code>true</code>，可读出 <code>{"sub":"qzy","role":"student","kid":"fe6d4d69"}</code></td></tr>
+    <tr><td>refresh 换新</td><td><code>200</code>，<code>sid</code> 不变（同一会话续命）</td></tr>
+    <tr><td>拿旧 refresh 再用一次</td><td><code>401 refresh_revoked</code>（轮换生效）</td></tr>
+    <tr><td>登出后拿原 access 调业务</td><td><code>401</code>（会话已删，不等过期）</td></tr>
+    <tr><td>revoke-all 后拿原 access</td><td><code>401</code>，<code>tokenVersion: 1</code></td></tr>
+    <tr><td>把 <code>ACCESS_TTL</code> 压到 2.5 秒：立即 / 4 秒后 / refresh 后</td><td><code>200</code> / <code>401</code> / <code>200</code></td></tr>
+  </table>
+  <p class="note">独立验签那一条是整个身份层的分水岭：<strong>服务端不再"既当运动员又当裁判"</strong>。把公钥交给任何第三方，它都能自己判断这张票是不是这个服务端签的、什么时候过期——这正是 AGC 托管 token 的验证方式，也是"换托管"时唯一不用重写的东西。</p>
+  <p>客户端随之升级：内存里存 access + refresh，<code>ensureAccess()</code> 提前 60 秒续签；业务调用收到 401 只重试<strong>一次</strong>（先 refresh，refresh 也废了才重新登录），杜绝死循环。ArkTS 编译器在这一轮又拦下两个真错：条件表达式产出的 header 字面量被 <code>arkts-no-untyped-obj-literals</code> 拒绝（改成单形状字面量）、Index 页还在用旧的单参数签名。</p>
+
   <h2 id="switch">七、换真 AGC 到底要改几行</h2>
   <p>业务层不动，只换 <code>call()</code> 的实现：</p>
   <table>
@@ -159,13 +183,17 @@ claims = {"sub":"qzy","exp":now+2h}</code></pre>
     <tr><td><code>POST /fn/lessons</code></td><td><code>cloud.callFunction({ name:'lessons', version:1, params:{...} })</code></td></tr>
     <tr><td><code>GET /db/progress</code></td><td><code>cloud.database().zone('progress').query()</code></td></tr>
     <tr><td><code>PUT /blob/{key}</code></td><td><code>cloud.storage().uploadFile({...})</code></td></tr>
-    <tr><td><code>x-app-key</code></td><td>平台侧 token，客户端不存密钥</td></tr>
+    <tr><td>自签 Ed25519 + <code>/auth/pubkey</code></td><td>平台签发的 JWT，公钥由 AGC 分发</td></tr>
+    <tr><td><code>/auth/refresh</code> 轮换</td><td>SDK 内部自动刷新</td></tr>
+    <tr><td><code>tokenVersion</code> 吊销</td><td>AGC 侧用户/设备管理</td></tr>
   </table>
   <p>差别只在"谁托管、谁签发凭据"。所以先自建不是绕路，是<strong>把接口形状先钉死</strong>，换托管时不用重写业务。</p>
 
   <h2 id="limit">八、边界（这段别跳过）</h2>
   <ul>
-    <li>账号库是本地库，不是真身份源：注册门槛是邀请码，管理员发码，注销、改密、多设备登录这些都没做。接校园统一认证 / OAuth 是换 AGC 之前那一环。</li>
+    <li>账号库是本地库，不是真身份源：注册门槛是邀请码，管理员发码；改密后应主动 revoke-all，这一步还没接进界面。</li>
+    <li>私钥在服务器本地 <code>keys/</code> 明文 PEM（权限 600），没有 HSM / KMS；单进程内存验签，重启后旧 token 仍有效（密钥落盘），但换密钥等于全员下线。</li>
+    <li>仍是 <strong>HTTP 明文</strong>：token 在链路上可被嗅探。下一步是自签 CA + HTTPS 并在客户端做证书固定，这条不需要买证书。</li>
     <li>演示把账号密码写成客户端常量，只为省掉登录页；真实项目必须由登录页输入，包体里不该有密码。</li>
     <li><code>AUTH_SECRET</code> 默认值是写死的 <code>demo-secret-change-me</code>，上线必须用环境变量换掉，且不能进仓库。</li>
     <li>没有 HTTPS，明文传输；只在局域网或调试期用。</li>

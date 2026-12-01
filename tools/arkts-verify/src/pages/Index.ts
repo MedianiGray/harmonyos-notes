@@ -142,7 +142,7 @@ class Index {
     this.syncing = true;
     this.tip = '';
     try {
-      const list: CloudLesson[] = await cloudLessons('qzy');
+      const list: CloudLesson[] = await cloudLessons();
       const mapped: StudyItem[] = [];
       for (let i = 0; i < list.length; i++) {
         mapped.push({
@@ -153,7 +153,7 @@ class Index {
           minutes: list[i].minutes
         });
       }
-      const progress = await cloudProgress('qzy');
+      const progress = await cloudProgress();
       this.items = mapped;
       this.doneIds = progress.done;
       this.tip = '云端 ' + mapped.length + ' 课，已完成 ' + progress.done.length + ' / ' + progress.total;
