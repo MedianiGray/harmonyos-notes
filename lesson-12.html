@@ -105,7 +105,20 @@
   <p>实跑（PowerShell 5.1.19041，用脱敏夹具工程验证解析链路）：<strong>14 项 PASS 10 · WARN 3 · FAIL 0，退出码 0</strong>。三条 WARN 都是夹具没带全：两条"权限无对应调用"因为没带 <code>.ets</code> 源码，一条 <code>hdc</code> 因为没带 <code>hdc.exe</code>。</p>
   <p>无设备分支同样验过：临时编了个只打印 <code>[Empty]</code> 的假 <code>hdc.exe</code>，<code>install.ps1</code> 走到"查设备"就停下，<strong>退出码 2</strong>，行前清单照常输出。</p>
 
-  <h2 id="limit">五、边界</h2>
+  <h2 id="manifest">五、产物清单：sha 才是身份，体积不是</h2>
+  <p>编译结束到上架之间，最容易出的事不是报错，是<strong>发错包</strong>：手里这个 HAP 到底是刚才编的吗、是 release 吗、和仓库里那个是同一个吗。体积答不了这个问题。</p>
+  <table>
+    <tr><th>文件</th><th>字节</th><th>模式</th><th>版本</th><th>sha256（前 16 位）</th></tr>
+    <tr><td><code>entry-default-unsigned.hap</code></td><td>3,600,631</td><td>debug</td><td>1.0.0(1000000)</td><td><code>4e8f647d2bec50e7</code></td></tr>
+    <tr><td><code>harmony-learn-signed.hap</code></td><td>3,674,530</td><td>debug</td><td>1.0.0(1000000)</td><td><code>62014197cc2094dc</code></td></tr>
+    <tr><td><code>harmony-learn-release-signed.hap</code></td><td>1,156,784</td><td>release</td><td>1.0.0(1000000)</td><td><code>c6a77be726c26edd</code></td></tr>
+    <tr><td><code>libcommon-1.0.0.har</code></td><td>14,920</td><td>—</td><td>1.0.0</td><td><code>4c2d8033d1cc71c1</code></td></tr>
+  </table>
+  <p><strong>一个必须记下来的实测：同一份源码，隔一轮再编，HAP 从 3,600,631 变成 3,600,443（少 188 字节），sha256 从 <code>4e8f647d…</code> 变成 <code>1b41a35a…</code>，两个都合法。</strong>差的是 zip 时间戳与压缩窗口，不是内容错了。所以：体积只能当"大概对不对"的旁证，<strong>判断"是不是同一个包"只认 sha</strong>。签名包同理，debug 3,600,631 → 签名 3,674,530 的 73,899 字节就是签名块本身。</p>
+  <p>清单由 <code>tools/manifest.py</code> 生成，字段：文件名、字节、sha256 全值、构建模式、bundleName、versionName/versionCode、compileSdk、是否签名，落 <code>MANIFEST.json</code>（机器读）与 <code>MANIFEST.md</code>（人读）。sha 另用 <code>sha256sum</code> 独立复算过，四个值全一致——不是自己跟自己对。</p>
+  <p>Windows 侧 <code>manifest.ps1</code> 用 <code>Get-FileHash -Algorithm SHA256</code> 实现同一份清单，实机跑通（夹具包 3,600,443 / <code>1b41a35aa591bad1</code>）。</p>
+
+  <h2 id="limit">六、边界</h2>
   <ul>
     <li>自检脚本是 Linux 版（Python 3）；你的 Windows 侧要跑，得有 <code>python</code> 或改写成 PowerShell，<code>hdc</code> 用 SDK 里的 <code>hdc.exe</code>。</li>
     <li>没有设备，<code>install -r</code> 与 <code>bm dump</code> 的真实返回没验过；安装侧错误码（<code>956xxxx</code> 一类）我<strong>没有实测，所以不编进表里</strong>。</li>
