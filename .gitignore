@@ -4,3 +4,5 @@ cloud/tls/*.key
 cloud/tls/*.csr
 cloud/data.json
 cloud/blobs/
+cloud/backups/
+cloud/tls/*.bak

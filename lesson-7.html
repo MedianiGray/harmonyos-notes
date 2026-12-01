@@ -38,6 +38,7 @@
     <a href="#order">先鉴权后托管</a>
     <a href="#agc-adapter">AGC 适配层</a>
     <a href="#signing">签名闭环</a>
+    <a href="#ops">并发与运维</a>
     <a href="#switch">换真 AGC 要改几行</a>
     <a href="#limit">边界</a>
     <a href="#run">复跑</a>
@@ -232,6 +233,35 @@ java -jar hap-sign-tool.jar verify-app   -inFile signed.hap -outCertChain v.cer 
   </table>
   <p>路上踩了三个错误码，都记在脚本注释里：<code>11012005 Not support file</code>（<code>-outCertChain</code> 后缀必须是 <code>.cer</code>）、<code>11013004 Profile cert must a cert chain</code>（单证书不行，要拼 CA）、<code>11013002 Signature does not match</code>（不能用 keytool 直接导出的自签证书，要用模板里那张）。</p>
   <p class="note">这一步的边界要说清：<strong>signed ≠ 能装</strong>。装真机还差设备与调试 profile（HarmonyOS 真机要 UDID 白名单，走 AGC）。但"包是签过的、签名经官方工具验过、篡改会被抓"这三件事已经落地，剩下的是设备侧，不是构建侧。</p>
+
+  <h3 id="ops">从"能跑"到"能运维"：并发、轮换、备份、开机自启</h3>
+  <p>跑通之后真正的洞不是功能，是运维条件下的正确性。这一层同样不需要账号，四条都实测：</p>
+  <p><strong>1. 并发丢更新。</strong>原来每个请求各自 <code>load()</code> 一份 JSON 快照，<code>await</code> 期间别人改的就被覆盖。改成进程内只有一份内存库 + 原子写（写 <code>.tmp</code> 再 <code>rename</code>）：</p>
+  <table>
+    <tr><th>动作</th><th>结果</th></tr>
+    <tr><td>101 个并发请求同时 toggle 第 3 课</td><td>1.55 秒完成，失败 0 次</td></tr>
+    <tr><td>最终状态</td><td><code>[3]</code>（101 是奇数，奇偶一致）</td></tr>
+    <tr><td>磁盘 JSON vs 内存</td><td><code>[3]</code>，一致</td></tr>
+  </table>
+  <p><strong>2. 证书轮换。</strong>只重签服务端证书、沿用原 CA，客户端固定的 CA 一个字不用改：</p>
+  <pre><code>轮换前指纹 44:50:CD:21:A9:19:8C:43:…
+轮换后指纹 E1:F4:87:A3:51:B9:05:90:…
+换证后 curl --cacert ca.pem https://127.0.0.1:8443/health → 200</code></pre>
+  <p>脚本先 <code>openssl verify</code> 新证书，验过才替换并留 <code>.bak</code>；验不过就回滚。这条决定了"证书到期不用重发 App"。</p>
+  <p><strong>3. 备份与还原。</strong>tar 打包数据、对象、签名密钥、TLS，旁边写 <code>.sha256</code>；还原前先校验：</p>
+  <table>
+    <tr><th>动作</th><th>结果</th></tr>
+    <tr><td>把备份翻一个字节后还原</td><td><code>校验不通过，拒绝还原</code></td></tr>
+    <tr><td>正常还原到空目录</td><td>文件齐全，<code>data.json</code> 与原库 <code>diff</code> 一致</td></tr>
+    <tr><td>用还原出来的目录直接起服务</td><td>8790/8444 起来，<code>kid</code> 相同，登录 200，进度仍是 <code>[3]</code></td></tr>
+  </table>
+  <p>最后一条是关键：<strong>备份不是"能解开"，是"解开能直接跑"</strong>。所以还原后的实例是独立端口真起来验的。</p>
+  <p><strong>4. 部署形态。</strong>systemd 单元 + nginx 入口，两份配置都做了可验证的检查：</p>
+  <ul>
+    <li><code>systemd-analyze verify harmony-cloud.service</code> → 退出码 <code>0</code>；单元里关掉提权（<code>NoNewPrivileges</code>）、只允许写自己四个路径（<code>ReadWritePaths</code>）、<code>UMask=0077</code>，密钥不会被别人读到。</li>
+    <li>nginx 作为 TLS 终止与统一入口，<code>nginx -t</code> → <code>syntax is ok / test is successful</code>，并且真跑起来走通了：<code>https://127.0.0.1:9443/health</code> 返回 200、经代理登录拿到 token。登录接口单独 <code>limit_req</code>，挡住撞库。</li>
+  </ul>
+  <p class="note">边界：本机没有 docker/systemd 运行时（pid 1 是 dumb-init），所以容器化没做——不做没验过的东西。systemd 只做了语法与单元检查，没有真当服务跑；nginx 是同一份配置换路径后真跑通的。</p>
 
   <h2 id="switch">七、换真 AGC 到底要改几行</h2>
   <p>业务层不动，只换 <code>call()</code> 的实现：</p>

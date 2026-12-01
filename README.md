@@ -40,6 +40,16 @@ cd tools/sign && SDK=/path/to/sdk/26.0.0 ./sign.sh <unsigned.hap> signed.hap
 
 用 SDK 自带 OpenHarmony 证书签 profile 与 HAP，再 `verify-app` 验签，最后翻一个字节做篡改反证。
 
+## 运维
+
+```bash
+cloud/ops/backup.sh                      # 数据+对象+密钥+TLS，带 sha256
+cloud/ops/restore.sh <tgz> <dest>        # 先校验再解包
+cloud/ops/rotate-cert.sh                 # 只换服务端证书，CA 不变，客户端不用重发
+cloud/ops/systemd/harmony-cloud.service  # systemd-analyze verify 通过
+cloud/ops/nginx/harmony-cloud.conf       # nginx -t 通过，并真跑通代理
+```
+
 ## 目录
 
 ```
