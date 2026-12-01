@@ -20,6 +20,7 @@
       <a href="lesson-5.html">05 搜索与统计</a>
       <a href="lesson-6.html">06 真校验</a>
       <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
       <a href="roadmap.html">蓝图</a>
       <a href="source/">源码</a>
     </nav>
@@ -32,10 +33,10 @@
   <p class="lead">目标不是看完文档，而是手里有五份能落到工程里的代码：一个页面、一次跳转、一次落盘、一张桌面卡片、一次搜索与统计，最后打包。</p>
 
   <div class="meta">
-    <span class="chip warn">环境未就绪 · 本机无 DevEco</span>
-    <span class="chip warn">代码未经编译</span>
-    <span class="chip">路线：预览器 + 真机</span>
-    <span class="chip ok">五课已交付</span>
+    <span class="chip warn">本机无 DevEco</span>
+    <span class="chip ok">八课已交付</span>
+    <span class="chip ok">代码已真编译</span>
+    <span class="chip ok">HAP 已签名</span>
   </div>
 
   <h2>课程</h2>
@@ -75,6 +76,11 @@
       <div class="t">云开发，先把它跑起来</div>
       <div class="d">拆成云函数/云数据库/云存储三层；AGC SDK 匿名可装可编（包体 180 KB→3.3 MB）；自建一套等价云三条链路实测通过，ArkTS 客户端真编译。</div>
     </a>
+    <a class="card" href="lesson-8.html">
+      <div class="no">LESSON 08</div>
+      <div class="t">把打卡搬进关系库</div>
+      <div class="d">Preferences 换 RDB：换底层不动上层 API、v1→v2 补列迁移、旧数组一次性搬家、覆盖写放事务；附 SQL 级等价测试。</div>
+    </a>
   </div>
 
   <h2>这次学的是什么</h2>
@@ -87,7 +93,7 @@
     所以路线是：装 IDE 到 I 盘 → 用预览器看界面 → 真机跑验收。等加内存再回头开模拟器。
   </div>
 
-  <h2>四课之间的关系</h2>
+  <h2>课与课的关系</h2>
   <table>
     <tr><th>课</th><th>新增能力</th><th>验收的核心一条</th></tr>
     <tr><td>01</td><td>工程与声明式 UI</td><td>能 Run 起来，页面能显示一段文字并随状态变化</td></tr>
@@ -95,6 +101,9 @@
     <tr><td>03</td><td>持久化与网络</td><td>杀进程重开，数据还在</td></tr>
     <tr><td>04</td><td>卡片与签名</td><td>桌面卡片能读到同一个数据源</td></tr>
     <tr><td>05</td><td>搜索与派生统计</td><td>输入关键词列表即时收窄，统计页与首页同源</td></tr>
+    <tr><td>06</td><td>真编译与类型检查</td><td>无账号取工具链，HAP 打出来，官方声明零错误</td></tr>
+    <tr><td>07</td><td>云开发</td><td>三条链路实测，身份层可独立验签，签名闭环</td></tr>
+    <tr><td>08</td><td>关系库与迁移</td><td>老数据升级不丢，写一半能回滚</td></tr>
   </table>
 
   <h2>源码</h2>
@@ -108,7 +117,7 @@
   </ol>
 
   <h2>如实说明</h2>
-  <p>这四份代码写于本机尚未安装 DevEco Studio 和 SDK 的状态下，<strong>全部未经编译验证</strong>。写法遵循 ArkTS 规范（禁 any、对象字面量带类型、Kit 式导入），但首次 Sync 仍可能出现类型报错；报错原文直接决定改法，这部分只能等真机环境到位后逐条消。</p>
+  <p>第 1–5 课的代码最初写于"本机无 DevEco、无 SDK"的状态；第 6 课起补上了两条真校验通道（hvigor 真编译 + 官方 <code>.d.ts</code> 类型检查），并逐条修掉类型检查抓出的漏洞。<strong>现在八课的代码都能编出 HAP</strong>，但<strong>没有装进真机跑过</strong>——设备与调试 profile 仍缺，界面与数据库的真实行为只有类型层与 SQL 层的证据。</p>
 
 </main>
 

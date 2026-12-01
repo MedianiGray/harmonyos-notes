@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>08 · 把打卡搬进关系库 | 鸿蒙学习记录</title>
+<meta name="description" content="Preferences 换成 RDB：换底层不动上层 API、v1→v2 补列迁移、旧数组一次性搬家、覆盖写放事务。附 SQL 级等价测试 7 条。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html" aria-current="page">08 RDB</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>把打卡从 Preferences 搬进关系库</h1>
+  <p class="lead">Preferences 适合存一把键值、几十条以内。一旦要"按章节聚合、按时间排序、多表关联"，它就不够用了。<strong>换成 RDB 的难点不在建表，在迁移</strong>：老用户手机上已经有一份 <code>doneIds</code> 数组，升级后不能丢。</p>
+
+  <div class="meta">
+    <span class="chip ok">v1→v2 迁移通过</span>
+    <span class="chip ok">事务回滚可测</span>
+    <span class="chip ok">BUILD SUCCESSFUL · 3,549,324 字节</span>
+    <span class="chip warn">未上真机</span>
+  </div>
+
+  <h2 id="why">一、为什么换，换到什么程度</h2>
+  <table>
+    <tr><th>需求</th><th>Preferences</th><th>RDB</th></tr>
+    <tr><td>存几十个 id</td><td>够用</td><td>杀鸡用牛刀</td></tr>
+    <tr><td>按章节聚合完成率</td><td>读全量到内存再算</td><td><code>GROUP BY</code> 直接出</td></tr>
+    <tr><td>"最近七天打了哪些卡"</td><td>没有时间维度，得自己塞</td><td><code>WHERE done_at &gt; ?</code></td></tr>
+    <tr><td>写一半失败</td><td>整串 JSON 覆盖，写坏就全坏</td><td>事务回滚，回到写前</td></tr>
+    <tr><td>并发读写</td><td>无锁，后写覆盖先写</td><td>库级锁 + 事务</td></tr>
+  </table>
+  <p>所以这一课不是"把能用的换掉"，是<strong>给下一层能力腾地方</strong>：章节聚合、时间筛选、云同步对账都要靠它。</p>
+
+  <h2 id="same-api">二、换底层，上层一行没改</h2>
+  <p>对外仍然只有三个方法：<code>init(context)</code>、<code>loadDoneIds()</code>、<code>saveDoneIds(ids)</code>。首页、详情页、卡片全都不用动——这是判断重构做没做对的硬标准：<strong>调用方感知不到底层换了</strong>。</p>
+  <pre><code>// 之前：JSON 数组塞进 Preferences
+await pref.put('doneIds', JSON.stringify(ids))
+
+// 之后：整表覆盖，放一个事务里
+rdb.beginTransaction()
+try {
+  await rdb.executeSql('DELETE FROM t_checkin')
+  for (let i = 0; i &lt; ids.length; i++) {
+    const bucket: relationalStore.ValuesBucket = { 'id': ids[i], 'done_at': now, 'source': 'local' }
+    await rdb.insert('t_checkin', bucket, relationalStore.ConflictResolution.ON_CONFLICT_REPLACE)
+  }
+  rdb.commit()
+} catch (e) { rdb.rollBack(); throw e }</code></pre>
+
+  <h2 id="migrate">三、版本迁移：两种起点，一个终点</h2>
+  <p>用 <code>rdb.version</code> 判断库的年龄，而不是"有没有表"：</p>
+  <table>
+    <tr><th>起点</th><th>version</th><th>动作</th></tr>
+    <tr><td>全新安装</td><td><code>0</code></td><td>直接建 v2 三列，version 置 2</td></tr>
+    <tr><td>装过旧版</td><td><code>1</code></td><td><code>ALTER TABLE ADD COLUMN source TEXT NOT NULL DEFAULT 'local'</code>，数据不动，version 置 2</td></tr>
+    <tr><td>已是新版</td><td><code>2</code></td><td>什么都不做</td></tr>
+  </table>
+  <p>关键在 <code>DEFAULT 'local'</code>：补列必须给默认值，否则老行没法满足 <code>NOT NULL</code>，迁移直接失败。</p>
+
+  <h2 id="adata">四、旧数组搬家：一次、幂等、可追溯</h2>
+  <p>表建好后，把 Preferences 里那份 <code>doneIds</code> 搬进来，并用一个标记位防止重复搬：</p>
+  <ul>
+    <li>读 <code>migratedV2</code> 标记，已是 <code>1</code> 就退出；</li>
+    <li>否则读旧数组，逐条 <code>insert</code>，冲突策略 <code>ON_CONFLICT_IGNORE</code>（重复跑也不会重复插）；</li>
+    <li><code>source</code> 写 <code>pref-migrate</code>，让"迁移来的"和"后来打的"在数据上可区分；</li>
+    <li>整个搬家放事务，成功后写标记并 <code>flush</code>；</li>
+    <li>旧数据<strong>不删</strong>——降级回 Preferences 时还能读。</li>
+  </ul>
+
+  <h2 id="evidence">五、证据：SQL 级等价测试</h2>
+  <p>没法在这台机器上跑 ArkTS（没有设备/模拟器），但可以把建表、补列、冲突、事务这四段 SQL 原样拿到 SQLite 里跑一遍——<code>relationalStore</code> 底层就是 SQLite，语义一致：</p>
+  <table>
+    <tr><th>断言</th><th>结果</th></tr>
+    <tr><td>v1 补列后行数不变（3→3）</td><td>PASS</td></tr>
+    <tr><td>老行补列后 <code>source</code> 为 <code>local</code></td><td>PASS</td></tr>
+    <tr><td>新库直接建出 v2 三列</td><td>PASS</td></tr>
+    <tr><td>重复迁移仍只有 2 条（OR IGNORE）</td><td>PASS</td></tr>
+    <tr><td>事务中途抛错后数据与写前一致</td><td>PASS</td></tr>
+    <tr><td>覆盖写后为 <code>[3,4]</code></td><td>PASS</td></tr>
+    <tr><td>重复 id 被 REPLACE 吃掉，总数仍 2</td><td>PASS</td></tr>
+  </table>
+  <p>脚本在仓库：<a href="tools/rdb-migrate-test.py">tools/rdb-migrate-test.py</a>，纯标准库，跑一条命令即可复现。</p>
+  <p>编译侧：<code>BUILD SUCCESSFUL in 1 min 12 s</code>，HAP <code>3,549,324</code> 字节，签名后 <code>3,624,521</code> 字节，<code>Digest verify result: true</code>，篡改反证仍失败。</p>
+
+  <h2 id="pitfalls">六、ArkTS 侧的坑</h2>
+  <ul>
+    <li><strong>不能用 <code>!</code> 断言。</strong>ArkTS 禁用非空断言，取字段后必须落一个局部变量再判 <code>null</code>，否则类型检查器直接拒。</li>
+    <li><strong><code>ValuesBucket</code> 必须显式标类型。</strong>裸对象字面量过不了 ArkTS 的"对象字面量须有对应类型"。</li>
+    <li><strong><code>executeSql</code> 是异步的。</strong>不 <code>await</code> 就会在建表还没完成时去插数据，报"表不存在"。</li>
+    <li><strong><code>ResultSet</code> 必须 <code>close()</code>。</strong>不关句柄会一直占着，下次查询可能被锁住；放在 <code>finally</code> 里。</li>
+    <li><strong><code>version</code> 是属性不是方法。</strong>读 <code>rdb.version</code>，写 <code>rdb.version = 2</code>。</li>
+    <li><strong>每个可能抛的调用都要进 try。</strong>第一版把 <code>executeSql</code>、<code>beginTransaction</code>、<code>pref.get/put</code> 散在函数体里，类型检查器直接给 <strong>10 条 TS28040</strong>；逐段包 try 后归零。<code>rollBack()</code> 自己也会抛，所以它必须再套一层 try，否则"回滚失败"会把原始错误顶掉。</li>
+  </ul>
+
+  <h2 id="limit">七、边界</h2>
+  <ul>
+    <li>没有真机/模拟器，<code>relationalStore</code> 的真实调用没跑过，只有编译与类型检查、SQL 等价验证。</li>
+    <li>版本迁移只覆盖 0→2 与 1→2 两条路，没有做"跨多版本连续升级"的循环。</li>
+    <li>覆盖写是"整表删了重插"，数据量大时该换成增量 <code>diff</code>；现在几十条无所谓。</li>
+    <li>没有加密（S1 只是安全等级声明），敏感数据应开 <code>S3/S4</code> 或字段级加密。</li>
+  </ul>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
