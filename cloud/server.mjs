@@ -3,7 +3,7 @@
 // 仍不做生产设计（单进程、JSON 文件、无并发控制、无 HTTPS）
 import { createServer } from 'node:http'
 import { createServer as createTlsServer } from 'node:https'
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import crypto from 'node:crypto'
 
@@ -64,7 +64,14 @@ const load = () => {
   for (const acc of Object.values(db.accounts)) if (typeof acc.tokenVersion !== 'number') acc.tokenVersion = 0
   return db
 }
-const save = (db) => writeFileSync(DB_FILE, JSON.stringify(db, null, 2))
+// 原子写：先写 .tmp 再 rename，进程被杀也不会留下半个 JSON
+const save = (db) => {
+  const tmp = `${DB_FILE}.tmp`
+  writeFileSync(tmp, JSON.stringify(db, null, 2))
+  renameSync(tmp, DB_FILE)
+}
+// 单份内存库：请求之间不再各自 load() 一份快照，否则并发会互相覆盖（丢更新）
+let DB = load()
 const user = (db, u) => db.users[u] ?? (db.users[u] = { done: [], updatedAt: 0 })
 
 const LESSONS = [
@@ -148,7 +155,7 @@ const server = createServer(async (req, res) => {
     if (String(body.invite || '') !== INVITE_CODE) return send(res, 403, { error: 'bad_invite' })
     if (!/^[a-z0-9_-]{3,24}$/i.test(uid)) return send(res, 400, { error: 'bad_user' })
     if (pw.length < 8) return send(res, 400, { error: 'weak_password' })
-    const db = load()
+    const db = DB
     if (db.accounts[uid]) return send(res, 409, { error: 'user_exists' })
     const salt = crypto.randomBytes(16).toString('base64url')
     db.accounts[uid] = { salt, hash: hashPw(pw, salt), role: 'student', tokenVersion: 0, createdAt: Date.now() }
@@ -162,7 +169,7 @@ const server = createServer(async (req, res) => {
     const uid = String(body.user || '').trim()
     const pw = String(body.password || '')
     if (lockedUntil(uid) > Date.now()) return send(res, 429, { error: 'locked', retryAfterMs: lockedUntil(uid) - Date.now() })
-    const db = load()
+    const db = DB
     const acc = db.accounts[uid]
     if (!acc || !equalPw(acc.hash, hashPw(pw, acc.salt))) {
       noteFail(uid)
@@ -178,7 +185,7 @@ const server = createServer(async (req, res) => {
   if (path === '/auth/refresh' && req.method === 'POST') {
     const c = openToken(String((await readJson(req)).refresh || ''))
     if (!c || c.typ !== 'refresh' || c.exp < Date.now()) return send(res, 401, { error: 'bad_refresh' })
-    const db = load()
+    const db = DB
     const acc = db.accounts[c.sub]
     const s = db.sessions[c.sid]
     if (!acc || acc.tokenVersion !== c.ver || !s || s.jti !== c.jti) return send(res, 401, { error: 'refresh_revoked' })
@@ -190,13 +197,13 @@ const server = createServer(async (req, res) => {
   // —— 登出：删会话，该设备 refresh 立即失效
   if (path === '/auth/logout' && req.method === 'POST') {
     const c = openToken(String((await readJson(req)).refresh || ''))
-    if (c && c.sid) { const db = load(); delete db.sessions[c.sid]; save(db) }
+    if (c && c.sid) { delete DB.sessions[c.sid]; save(DB) }
     return send(res, 200, { ok: true })
   }
 
   // —— 全设备下线：版本号 +1，已发 token 一夜作废（换密码/丢设备时用）
   if (path === '/auth/revoke-all' && req.method === 'POST') {
-    const db = load()
+    const db = DB
     const who = checkAccess(db, String((await readJson(req)).access || ''))
     if (!who) return send(res, 401, { error: 'unauthorized' })
     db.accounts[who.uid].tokenVersion += 1
@@ -207,7 +214,7 @@ const server = createServer(async (req, res) => {
 
   // —— 会话列表：哪些设备还连着
   if (path === '/auth/sessions' && req.method === 'GET') {
-    const db = load()
+    const db = DB
     const who = checkAccess(db, bearer(req))
     if (!who) return send(res, 401, { error: 'unauthorized' })
     save(db)
@@ -218,7 +225,7 @@ const server = createServer(async (req, res) => {
   }
 
   // —— 以下业务接口统一 Bearer
-  const db = load()
+  const db = DB
   const who = checkAccess(db, bearer(req))
   if (!who) return send(res, 401, { error: 'unauthorized', hint: 'Bearer <accessToken>' })
   save(db)

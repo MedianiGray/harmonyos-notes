@@ -1,0 +1,33 @@
+[Unit]
+Description=Harmony Learn Cloud (云函数/云数据库/云存储 + 身份层)
+Documentation=https://medianigray.github.io/harmonyos-notes/lesson-7.html
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=harmony
+Group=harmony
+WorkingDirectory=/opt/harmony-cloud
+Environment=PORT=8787
+Environment=TLS_PORT=8443
+EnvironmentFile=-/etc/harmony-cloud/env
+ExecStart=/usr/bin/node /opt/harmony-cloud/server.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+# 只允许写自己那几个文件，别的路径一律只读
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+CapabilityBoundingSet=
+ReadWritePaths=/opt/harmony-cloud/data.json /opt/harmony-cloud/blobs /opt/harmony-cloud/keys /opt/harmony-cloud/tls
+# 密钥与数据仅属主可读
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
