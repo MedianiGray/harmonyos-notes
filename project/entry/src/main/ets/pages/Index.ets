@@ -8,6 +8,7 @@ import { DetailPage } from './DetailPage';
 import { StatsPage } from './StatsPage';
 import { SessionsPage } from './SessionsPage';
 import { LoginPage } from './LoginPage';
+import { ReminderPage } from './ReminderPage';
 import { isLoggedIn, loggedUser, isRevoked } from '../common/CloudClient';
 
 @Entry
@@ -139,6 +140,8 @@ struct Index {
       SessionsPage({ stack: this.pageStack })
     } else if (name === 'login') {
       LoginPage({ stack: this.pageStack })
+    } else if (name === 'reminder') {
+      ReminderPage({ stack: this.pageStack })
     }
   }
 
@@ -201,6 +204,16 @@ struct Index {
             .margin({ right: 8 })
             .onClick(() => {
               this.pageStack.pushPath({ name: 'login' });
+            })
+
+          Button('提醒')
+            .height(32)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .margin({ right: 8 })
+            .onClick(() => {
+              this.pageStack.pushPath({ name: 'reminder' });
             })
 
           Button('设备')

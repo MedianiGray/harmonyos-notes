@@ -7,6 +7,9 @@ import { initAgc, agcLessons, agcProgress } from '../common/AgcCloud';
 import { DetailPage } from './DetailPage';
 import { StatsPage } from './StatsPage';
 import { SessionsPage } from './SessionsPage';
+import { LoginPage } from './LoginPage';
+import { ReminderPage } from './ReminderPage';
+import { isLoggedIn, loggedUser, isRevoked } from '../common/CloudClient';
 
 @Entry
 @Component
@@ -135,11 +138,20 @@ struct Index {
       })
     } else if (name === 'sessions') {
       SessionsPage({ stack: this.pageStack })
+    } else if (name === 'login') {
+      LoginPage({ stack: this.pageStack })
+    } else if (name === 'reminder') {
+      ReminderPage({ stack: this.pageStack })
     }
   }
 
   // 一条业务代码，两种托管：有 agconnect-services.json 走 AGC，没有走自建云
   async syncFromOwnCloud(): Promise<void> {
+    if (!isLoggedIn()) {
+      this.tip = isRevoked() ? '会话已被吊销，请重新登录' : '还没登录，先点「账号」';
+      this.pageStack.pushPath({ name: 'login' });
+      return;
+    }
     this.syncing = true;
     this.tip = '';
     try {
@@ -183,6 +195,26 @@ struct Index {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
+
+          Button(isLoggedIn() ? loggedUser() : '账号')
+            .height(32)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .margin({ right: 8 })
+            .onClick(() => {
+              this.pageStack.pushPath({ name: 'login' });
+            })
+
+          Button('提醒')
+            .height(32)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .margin({ right: 8 })
+            .onClick(() => {
+              this.pageStack.pushPath({ name: 'reminder' });
+            })
 
           Button('设备')
             .height(32)

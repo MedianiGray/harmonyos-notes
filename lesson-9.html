@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>09 · 权限、通知与后台任务 | 鸿蒙学习记录</title>
+<meta name="description" content="打卡提醒要跨三套系统能力：通知授权、代理提醒、连续任务。拒绝权限要能降级，连续任务到点要自己停，附 9 条时间数学断言。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html" aria-current="page">09 权限与后台</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>一条打卡提醒，背后是三套系统能力</h1>
+  <p class="lead">"每天 20:00 提醒我打卡"听起来像一行代码。<strong>实际要过三道门</strong>：应用能不能发通知、系统愿不愿意替你定时、长任务能不能在后台活下来。三道门各有各的拒绝方式，也各有各的降级路径。</p>
+
+  <div class="meta">
+    <span class="chip ok">BUILD SUCCESSFUL · 3,596,305 字节</span>
+    <span class="chip ok">时间数学 9 条断言 PASS</span>
+    <span class="chip warn">通知未真机验证</span>
+  </div>
+
+  <h2 id="split">一、先分清三件事</h2>
+  <table>
+    <tr><th>能力</th><th>API 归属</th><th>失败的样子</th><th>降级怎么做</th></tr>
+    <tr><td>通知授权</td><td><code>notificationManager</code></td><td>用户拒绝；后续发通知抛 <code>1700001</code></td><td>页内提示代替系统通知</td></tr>
+    <tr><td>代理提醒</td><td><code>reminderAgentManager</code></td><td>无权限 <code>201</code>；数量超限 <code>1700002</code></td><td>提示先清旧提醒</td></tr>
+    <tr><td>连续任务</td><td><code>backgroundTaskManager</code></td><td>校验失败 <code>9800005</code>／已有任务在跑</td><td>不硬顶，提示稍后再试</td></tr>
+  </table>
+  <p>把这三件事混成"申请一个提醒"是踩坑的起点：权限是用户给的，定时是系统代理的，后台是系统限时的。</p>
+
+  <h2 id="notice">二、通知授权：拒绝不是异常</h2>
+  <pre><code>const ok = await notificationManager.isNotificationEnabled();   // 先问
+if (!ok) await notificationManager.requestEnableNotification(context);  // 再要
+return await notificationManager.isNotificationEnabled();        // 要完再确认一次</code></pre>
+  <p>要点：<code>requestEnableNotification</code> 必须传 <code>UIAbilityContext</code>（它要弹系统框）；<strong>要完必须再查一次</strong>，因为用户可能点了拒绝，而拒绝不会抛异常，只会在下一次发通知时以 <code>1700001</code> 的形式暴露。所以客户端把"拒绝"当正常分支：界面显示"已降级为页内提示"，而不是弹一个红字错误。</p>
+
+  <h2 id="reminder">三、代理提醒：登记在系统，不登记在内存</h2>
+  <pre><code>const req: reminderAgentManager.ReminderRequestAlarm = {
+  reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_ALARM,
+  hour: 20, minute: 0,
+  daysOfWeek: [1,2,3,4,5,6,7],   // 1=周一 … 7=周日
+  title: '该打卡了', content: '今天的学习任务还没完成',
+  notificationId: 1001
+};
+const id = await reminderAgentManager.publishReminder(req);</code></pre>
+  <p>两个设计选择值得说：</p>
+  <ul>
+    <li><strong>用 ALARM 不用 TIMER。</strong>TIMER 是一次性倒计时，应用被杀就没了；ALARM 由系统代理托管，应用退到后台也会响，还能按 <code>daysOfWeek</code> 重复。</li>
+    <li><strong>"有没有登记上"问系统，不问内存。</strong>界面上的条数来自 <code>getValidReminders()</code>，而不是本地记的 <code>reminderId</code>——内存里的 id 在进程重启后是空的，系统的列表才是事实。</li>
+  </ul>
+  <p>权限声明写进 <code>module.json5</code>，两个都得有：</p>
+  <table>
+    <tr><th>权限</th><th>给谁用</th></tr>
+    <tr><td><code>ohos.permission.PUBLISH_AGENT_REMINDER</code></td><td><code>publishReminder</code>，缺了直接 <code>201</code></td></tr>
+    <tr><td><code>ohos.permission.KEEP_BACKGROUND_RUNNING</code></td><td><code>startBackgroundRunning</code></td></tr>
+  </table>
+
+  <h2 id="bg">四、连续任务：系统给你 10 分钟，你要自己收</h2>
+  <p>DATA_TRANSFER 型连续任务有两道时间约束：系统侧超过 10 分钟会取消，应用侧如果不主动停，<strong>本地 <code>running</code> 还是 <code>true</code></strong>，下一次点"开始"会被自己挡住——这是最容易写成"按钮点了没反应"的地方。</p>
+  <pre><code>this.timer = setTimeout(() => { this.stop(context); }, ttlMs);  // 10 分钟主动收
+// stop() 里：clearTimeout → stopBackgroundRunning → finally 把 running 置 false
+// finally 写死，是因为系统调用可能抛，但本地状态必须落回"没在跑"</code></pre>
+
+  <h2 id="math">五、时间数学：纯函数，脱离设备也能验</h2>
+  <p>提醒时间只做一件事：算出"距下一次触发还有多久"。它是纯函数，所以能拿真时间戳在 Node 里跑等价测试，九条断言：</p>
+  <table>
+    <tr><th>场景</th><th>期望</th><th>结果</th></tr>
+    <tr><td>09:00 起算，目标当天 18:00</td><td>9 小时</td><td>PASS</td></tr>
+    <tr><td>09:00 起算，目标当天 09:00（已过）</td><td>顺延一天，24 小时</td><td>PASS</td></tr>
+    <tr><td>21:00 起算，目标次日 06:00</td><td>9 小时（跨零点）</td><td>PASS</td></tr>
+    <tr><td>23:59 起算，目标次日 00:00</td><td>1 分钟</td><td>PASS</td></tr>
+    <tr><td>20:00:30 起算，目标 20:01</td><td>30 秒</td><td>PASS</td></tr>
+    <tr><td>10:00 起算，目标 23:59</td><td>13 小时 59 分</td><td>PASS</td></tr>
+    <tr><td>00:00 起算，目标 00:00</td><td>24 小时（不返回 0）</td><td>PASS</td></tr>
+    <tr><td>当天 9–23 点区间单调递增</td><td>成立</td><td>PASS</td></tr>
+    <tr><td>刚好在触发点再算一次</td><td>24 小时，不漂移</td><td>PASS</td></tr>
+  </table>
+  <p class="note">诚实记录：第一版测试有两条 FAIL，排查发现<strong>是测试写错了</strong>——把"20:01"传成了 <code>hour=1</code>，还有一条单调性检查把"次日"和"当天"混在一起比。算法一次没错，测试错两次。这说明测试也要被测试：断言失败先怀疑断言。</p>
+
+  <h2 id="pitfalls">六、坑</h2>
+  <ul>
+    <li><strong>类型检查通道缺全局 <code>setTimeout</code>。</strong>hvigor 能编过（ArkTS 运行时自带），但 <code>tsc</code> 的 <code>lib</code> 只有 ES2021，报 <code>TS2304</code>。补一个两行的 <code>shims/global-timer.d.ts</code> 即可，别顺手把整个 DOM lib 打开——那会让 <code>Text</code> 之类被 <code>lib.dom</code> 顶掉。</li>
+    <li><strong><code>getHostContext()</code> 要断言成 <code>UIAbilityContext</code>。</strong>返回的是 <code>Context</code>，<code>requestEnableNotification</code> 只收 <code>UIAbilityContext</code>，类型不转直接报错。</li>
+    <li><strong>数字输入框拿到的是字符串。</strong><code>InputType.Number</code> 的 <code>onChange</code> 给 <code>string</code>，要 <code>parseInt</code> 并自己校验范围（<code>isNaN</code>、0–23、0–59）。</li>
+  </ul>
+
+  <h2 id="limit">七、边界</h2>
+  <ul>
+    <li>没有真机，通知不会真弹，<code>publishReminder</code> 的真实返回值、系统代理的实际触发都没验证；证据只有编译、类型检查与纯函数测试。</li>
+    <li>没做通知点击跳转：<code>ReminderRequest.wantAgent</code> 是可选字段，这里省略了，点通知只会打开应用。</li>
+    <li>没申请精确闹钟相关能力，<code>ALARM</code> 在系统省电策略下可能被延迟几分钟，这不是 bug。</li>
+    <li>连续任务只做 DATA_TRANSFER，没有做多类型并存与 <code>getAllContinuousTasks</code> 的核对。</li>
+  </ul>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

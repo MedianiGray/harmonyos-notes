@@ -32,6 +32,9 @@ place Progress common/Progress
 place CloudClient common/CloudClient
 place SessionsPage pages/SessionsPage
 place LoginPage pages/LoginPage
+place Reminder common/Reminder
+place ReminderPage pages/ReminderPage
+place Index pages/Index
 place AgcCloud common/AgcCloud
 place Index pages/Index
 place DetailPage pages/DetailPage
