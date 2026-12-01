@@ -3,5 +3,7 @@
   "version": "1.0.0",
   "description": "学习打卡 entry 模块",
   "main": "",
-  "dependencies": {}
+  "dependencies": {
+    "@hw-agconnect/cloud": "1.0.2"
+  }
 }

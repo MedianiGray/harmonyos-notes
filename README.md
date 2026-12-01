@@ -14,6 +14,18 @@
 | 04 | 服务卡片与打包 | Form Kit 卡片、调试签名与发布签名、`.app` 产物 |
 | 05 | 搜索与学习统计 | `Search` 本地过滤、按章节聚合完成率、统计子页 |
 | 06 | 让代码被真正校验 | 匿名拉 SDK、ArkTS→TS 降级、真声明类型检查（0 error）、修 5 处漏洞，最后 `assembleHap` 真打出 HAP |
+| 07 | 云开发的两种走法 | AGC SDK 可匿名装编、自建三层云、三条链路实测 |
+
+## 云开发（第 7 课）
+
+`cloud/server.mjs` 是自建的三层云（云函数 `/fn/*`、云数据库 `/db/*`、云存储 `/blob/*`），零第三方依赖：
+
+```bash
+cd cloud && ./start.sh
+curl -H 'x-app-key: learn-demo-key' -X POST 'localhost:8787/fn/lessons?user=qzy'
+```
+
+`project/entry/src/main/ets/common/CloudClient.ets` 是与它对接的 ArkTS 客户端；换真 AGC 只改其中 `call()` 的实现。
 
 ## 目录
 

@@ -29,6 +29,7 @@ place StudyItem model/StudyItem
 place Store common/Store
 place RemoteLessons common/RemoteLessons
 place Progress common/Progress
+place CloudClient common/CloudClient
 place Index pages/Index
 place DetailPage pages/DetailPage
 place StatsPage pages/StatsPage

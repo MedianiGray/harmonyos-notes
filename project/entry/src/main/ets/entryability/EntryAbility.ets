@@ -1,12 +1,13 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { probe } from '../cloud/AgcProbe';
 
 const DOMAIN: number = 0x0001;
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    hilog.info(DOMAIN, 'testTag', 'EntryAbility onCreate');
+    hilog.info(DOMAIN, 'testTag', 'EntryAbility onCreate, agc=%{public}s', probe());
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {

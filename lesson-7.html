@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>07 · 云开发的两种走法 | 鸿蒙学习记录</title>
+<meta name="description" content="鸿蒙云开发不一定从 AGC 账号开始：先用 AGC SDK 证明编译能过，再自建一套云函数/云数据库/云存储，把 ArkTS 客户端真编译进 HAP，三条链路实测通过。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘与网络</a>
+      <a href="lesson-4.html">04 卡片与打包</a>
+      <a href="lesson-5.html">05 搜索与统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html" aria-current="page">07 云开发</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>第 7 课：云开发，先把它跑起来</h1>
+  <p class="lead">云开发最容易卡在第一步："去 AGC 建项目。"这一步要华为账号和实名，卡住就全盘停。真正该先分清的是一件更朴素的事——<strong>云开发是三层能力，不是一个账号</strong>：云函数、云数据库、云存储。能力本身可以自己搭，账号只决定"谁来托管"。</p>
+
+  <div class="toc">
+    <a href="#split">拆成三层</a>
+    <a href="#agc">AGC 那道门</a>
+    <a href="#probe">匿名能到哪</a>
+    <a href="#own">自建一套</a>
+    <a href="#client">客户端进包</a>
+    <a href="#switch">换真 AGC 要改几行</a>
+    <a href="#limit">边界</a>
+    <a href="#run">复跑</a>
+  </div>
+
+  <h2 id="split">一、先把云开发拆成三层能力</h2>
+  <p>教程里"端云一体化"讲得像一个按钮，实际是三件互相独立的事：</p>
+  <table>
+    <tr><th>能力</th><th>干什么</th><th>AGC 托管形式</th><th>自建等价物</th></tr>
+    <tr><td>云函数</td><td>服务端跑业务逻辑，客户端不存密钥</td><td>云函数（Node/Java 运行时）</td><td>一个 HTTP 端点</td></tr>
+    <tr><td>云数据库</td><td>结构化记录，带读写权限</td><td>CloudDB（对象类型 + 存储区）</td><td>JSON 文件或 SQLite</td></tr>
+    <tr><td>云存储</td><td>文件、图片、附件</td><td>CloudStorage</td><td>按 key 存对象的目录</td></tr>
+  </table>
+  <p>分开看就明白：卡住的是"托管"，不是"能力"。能力先在自己机器上跑通，后面换托管只是换地址和鉴权。</p>
+
+  <h2 id="agc">二、AGC 那道门，门槛到底在哪</h2>
+  <p>实测过的四道，按顺序卡：</p>
+  <ul>
+    <li><strong>华为账号 + 实名</strong>：developer.huawei.com 的云开发控制台要登录，未实名不能开 AGC 项目。这一步只能本人办。</li>
+    <li><strong>建 AGC 项目并开通三项服务</strong>：云函数、CloudDB、CloudStorage 各自要单独开通，不是建了项目就有。</li>
+    <li><strong>下载 agconnect-services.json</strong>：里面是 app_id、client 密钥、各服务的 region，客户端 SDK 初始化就吃这个文件。</li>
+    <li><strong>签名与真机</strong>：要装到真机还得有调试证书，同样走 AGC。</li>
+  </ul>
+  <p class="note">这四道里没有一道能靠"技术绕过"。它们是身份与授权，不是配置。</p>
+
+  <h2 id="probe">三、但编译端是通的：AGC SDK 匿名就能装</h2>
+  <p>关键发现：AGC 的鸿蒙 SDK 不在华为私有仓库，而在公共 ohpm 源 <code>ohpm.openharmony.cn</code> 上，匿名可查可下。</p>
+  <pre><code># entry/oh-package.json5
+"dependencies": {
+  "@hw-agconnect/cloud": "1.0.2"
+}
+
+ohpm install --all      # 4.5 秒，自动带出 hmcore@1.0.6 等依赖</code></pre>
+  <p>写个探针 <code>cloud/AgcProbe.ets</code>，<code>import cloud from '@hw-agconnect/cloud'</code>，在 EntryAbility 里打一行日志，然后真打包：</p>
+  <pre><code>BUILD SUCCESSFUL in 30 s
+entry-default-unsigned.hap  180 KB → 3.3 MB</code></pre>
+  <p>包体从 180 KB 涨到 3.3 MB，说明 SDK 真被链接进 <code>modules.abc</code>，不是"声明了一行依赖"。<strong>结论：AGC SDK 的编译门槛是零，运行门槛才是账号。</strong>这条结论很值钱——它意味着代码可以在没有账号的情况下先写完、先编译过、先被检查，等账号到位只补配置。</p>
+
+  <h2 id="own">四、自建一套等价的云</h2>
+  <p>在云主机上写 <code>cloud/server.mjs</code>：Node 内置 http，零第三方依赖，JSON 文件落盘，对象按 key 存目录。三十来行拿到三层能力，端口 8787，用 <code>x-app-key</code> 做最粗的鉴权。</p>
+  <table>
+    <tr><th>端点</th><th>对应能力</th><th>实测返回</th></tr>
+    <tr><td><code>POST /fn/lessons</code></td><td>云函数</td><td><code>{"requestId":"fn-...","list":[6 条课程]}</code></td></tr>
+    <tr><td><code>POST /fn/toggle</code></td><td>云函数写库</td><td><code>{"done":[3],"updatedAt":1796087322763}</code></td></tr>
+    <tr><td><code>GET /db/progress</code></td><td>云数据库</td><td><code>{"user":"qzy","done":[3],"total":6}</code></td></tr>
+    <tr><td><code>PUT /blob/{key}</code></td><td>云存储</td><td><code>{"key":"qzy-notes","bytes":30}</code></td></tr>
+  </table>
+  <p>无 key 的请求返回 401——这条也实测过，不是写在文档里假设的。</p>
+  <p>两个细节值得记：<code>toggle</code> 返回<strong>全量</strong> done 而不是"成功"，客户端以返回值为准，不做本地推测，多端才不会打架；<code>updatedAt</code> 用毫秒时间戳，方便后面做"谁的最后一次生效"。</p>
+
+  <h2 id="client">五、客户端：ArkTS 侧真编译进 HAP</h2>
+  <p><code>common/CloudClient.ets</code> 只做三件事：统一发请求、按类型解析、错误说人话。要点：</p>
+  <ul>
+    <li><code>createHttp()</code> 本身会抛，必须放进 <code>try</code>，否则异常时 <code>finally</code> 的 <code>destroy()</code> 根本走不到，句柄泄漏。这条是类型检查器揪出来的，和上一课 <code>RemoteLessons</code> 同一个毛病。</li>
+    <li>状态码分级：401 单独提示"APP_KEY 不匹配"，其它非 200 连同响应体一起抛，避免只看到一个数字。</li>
+    <li><code>JSON.parse</code> 后立刻 <code>as</code> 成 interface，ArkTS 禁止 <code>any</code> 在业务层流动。</li>
+    <li>地址常量单独拎出来：预览器用 <code>10.0.2.2</code> 指向宿主机，真机换局域网 IP 或域名。</li>
+  </ul>
+  <p>Index 页加了「自建云」按钮：先拉云函数清单，再读一次云数据库进度，两个结果一起回填界面。构建结果 <code>BUILD SUCCESSFUL</code>，类型检查 <code>error=0 warning=0</code>。</p>
+
+  <h2 id="switch">六、换真 AGC 到底要改几行</h2>
+  <p>业务层不动，只换 <code>call()</code> 的实现：</p>
+  <table>
+    <tr><th>自建写法</th><th>AGC 写法</th></tr>
+    <tr><td><code>POST /fn/lessons</code></td><td><code>cloud.callFunction({ name:'lessons', version:1, params:{...} })</code></td></tr>
+    <tr><td><code>GET /db/progress</code></td><td><code>cloud.database().zone('progress').query()</code></td></tr>
+    <tr><td><code>PUT /blob/{key}</code></td><td><code>cloud.storage().uploadFile({...})</code></td></tr>
+    <tr><td><code>x-app-key</code></td><td>平台侧 token，客户端不存密钥</td></tr>
+  </table>
+  <p>差别只在"谁托管、谁签发凭据"。所以先自建不是绕路，是<strong>把接口形状先钉死</strong>，换托管时不用重写业务。</p>
+
+  <h2 id="limit">七、边界（这段别跳过）</h2>
+  <ul>
+    <li>共享 <code>APP_KEY</code> 不是鉴权体系，只能挡路人，挡不住拿到 key 的人；真上线要按用户签发 token。</li>
+    <li>没有 HTTPS，明文传输；只在局域网或调试期用。</li>
+    <li>JSON 文件单机写，多人并发会丢更新；要并发就上 SQLite 事务或真数据库。</li>
+    <li>云函数没有隔离与配额，一个死循环会拖垮整个进程。</li>
+    <li>AGC 侧仍未验证的部分：真实云函数调用、CloudDB 权限、agconnect-services.json 初始化——这些要账号，属本人操作。</li>
+  </ul>
+
+  <h2 id="run">八、自己复跑</h2>
+  <pre><code># 起自建云
+cd cloud &amp;&amp; ./start.sh            # 或 PORT=8787 node server.mjs
+
+# 三条链路自查
+K='x-app-key: learn-demo-key'
+curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8787/fn/lessons      # 401
+curl -s -H "$K" -X POST localhost:8787/fn/lessons?user=qzy                      # 课程清单
+curl -s -H "$K" -X POST -d '{"lessonId":3}' localhost:8787/fn/toggle?user=qzy   # 写库
+curl -s -H "$K" localhost:8787/db/progress?user=qzy                             # 读库
+
+# 端侧真编译
+cd ../hvigor-project &amp;&amp; ./build.sh
+# 类型检查
+cd ../tools/arkts-verify &amp;&amp; SDK=&lt;clt&gt;/sdk/26.0.0 SRC=../../source ./run.sh</code></pre>
+  <p>源码与云服务都在仓库里：<a href="cloud/server.mjs">cloud/server.mjs</a>、<a href="source/CloudClient.ets">source/CloudClient.ets</a>、<a href="project/artifact/entry-default-unsigned.hap">打包产物</a>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

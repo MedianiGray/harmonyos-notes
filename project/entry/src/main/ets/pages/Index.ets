@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { StudyItem } from '../model/StudyItem';
 import { Store } from '../common/Store';
 import { fetchLessons, RemoteLesson } from '../common/RemoteLessons';
+import { cloudLessons, cloudProgress, CloudLesson } from '../common/CloudClient';
 import { DetailPage } from './DetailPage';
 import { StatsPage } from './StatsPage';
 
@@ -133,6 +134,33 @@ struct Index {
     }
   }
 
+  // 自建云：先拉云函数清单，再用一次云数据库读进度
+  async syncFromOwnCloud(): Promise<void> {
+    this.syncing = true;
+    this.tip = '';
+    try {
+      const list: CloudLesson[] = await cloudLessons('qzy');
+      const mapped: StudyItem[] = [];
+      for (let i = 0; i < list.length; i++) {
+        mapped.push({
+          id: list[i].id,
+          title: list[i].title,
+          chapter: list[i].chapter,
+          desc: '云函数返回：' + list[i].title,
+          minutes: list[i].minutes
+        });
+      }
+      const progress = await cloudProgress('qzy');
+      this.items = mapped;
+      this.doneIds = progress.done;
+      this.tip = '云端 ' + mapped.length + ' 课，已完成 ' + progress.done.length + ' / ' + progress.total;
+    } catch (e) {
+      this.tip = '云连接失败：' + (e as Error).message;
+    } finally {
+      this.syncing = false;
+    }
+  }
+
   build() {
     Navigation(this.pageStack) {
       Column() {
@@ -149,6 +177,16 @@ struct Index {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
+
+          Button('自建云')
+            .height(32)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .margin({ right: 8 })
+            .onClick(() => {
+              this.syncFromOwnCloud();
+            })
 
           Button('统计')
             .height(32)
