@@ -4,6 +4,8 @@
 
 class WidgetCard {
   constructor(..._args: any[]) {}
+  // ArkTS 组件基类自带的上下文入口，普通 class 里补一个同名桩
+  getUIContext(): any { return null }
   // 卡片数据靠这两个变量接收，由 FormExtensionAbility 通过 formBindingData 注入
   doneText: string = '0 / 4';
   percent: number = 0;

@@ -55,7 +55,8 @@ struct Index {
 
   async initStore(): Promise<void> {
     try {
-      const ctx = getContext(this) as common.UIAbilityContext;
+      // API 20 起 getContext 已废弃，改走 UIContext 取宿主上下文
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
       await this.store.init(ctx);
       this.doneIds = await this.store.loadDoneIds();
     } catch (e) {

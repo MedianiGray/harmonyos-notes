@@ -93,7 +93,8 @@ const convert = (code) => {
   let s = stripAt(code)
   // struct 是 ArkTS 的“可调用组件类”：这里变成 class + 构造器，
   // 再把对它的调用改写成 new，模拟“按值调用即实例化”。
-  s = s.replace(/\bstruct\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\{/g, (m, name) => `class ${name} {\n  constructor(..._args: any[]) {}`)
+  s = s.replace(/\bstruct\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\{/g, (m, name) =>
+      `class ${name} {\n  constructor(..._args: any[]) {}\n  // ArkTS 组件基类自带的上下文入口，普通 class 里补一个同名桩\n  getUIContext(): any { return null }`)
   if (STRUCTS.length) {
     const re = new RegExp(`(?<![.\\w$])(${STRUCTS.join('|')})\\(`, 'g')
     s = s.replace(re, 'new $1(')

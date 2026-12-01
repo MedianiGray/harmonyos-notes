@@ -1,0 +1,5 @@
+{ "string": [
+  { "name": "module_desc", "value": "鸿蒙学习打卡" },
+  { "name": "EntryAbility_desc", "value": "鸿蒙学习打卡" },
+  { "name": "EntryAbility_label", "value": "学习打卡" }
+] }

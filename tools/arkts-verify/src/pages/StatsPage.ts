@@ -5,6 +5,8 @@ import { ChapterStat, chapterStats, overallPercent } from '../common/Progress';
 
 export class StatsPage {
   constructor(..._args: any[]) {}
+  // ArkTS 组件基类自带的上下文入口，普通 class 里补一个同名桩
+  getUIContext(): any { return null }
   stack: NavPathStack = new NavPathStack();
   items: StudyItem[] = [];
   doneIds: number[] = [];

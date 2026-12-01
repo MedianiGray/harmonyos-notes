@@ -9,6 +9,8 @@ import { StatsPage } from './StatsPage';
 
 class Index {
   constructor(..._args: any[]) {}
+  // ArkTS 组件基类自带的上下文入口，普通 class 里补一个同名桩
+  getUIContext(): any { return null }
   pageStack: NavPathStack = new NavPathStack();
   // 全应用只用一个 Store 实例，子页直接复用
   store: Store = new Store();
@@ -56,7 +58,8 @@ class Index {
 
   async initStore(): Promise<void> {
     try {
-      const ctx = getContext(this) as common.UIAbilityContext;
+      // API 20 起 getContext 已废弃，改走 UIContext 取宿主上下文
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
       await this.store.init(ctx);
       this.doneIds = await this.store.loadDoneIds();
     } catch (e) {

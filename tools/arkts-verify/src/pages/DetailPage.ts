@@ -5,6 +5,8 @@ import { Store } from '../common/Store';
 
 export class DetailPage {
   constructor(..._args: any[]) {}
+  // ArkTS 组件基类自带的上下文入口，普通 class 里补一个同名桩
+  getUIContext(): any { return null }
   // 页面栈由父页传进来，用于 pop 返回
   stack: NavPathStack = new NavPathStack();
   // 父页通过 pushPath 的 param 传过来的数据

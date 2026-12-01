@@ -5,9 +5,11 @@ set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SDK=${SDK:-$HERE/sdk/ets}
 SRC=${SRC:-$HERE/../../verify-src/source}
+# 允许传 <sdk>/<api>/ets 或 <sdk>/<api>（后者自动进 ets）
+if [ -d "$SDK/ets/kits" ]; then SDK="$SDK/ets"; fi
+[ -d "$SDK/kits" ] || { echo "找不到 SDK：$SDK（传 SDK 的 ets 目录，或用 SDK= 指定）"; exit 3; }
 TSC="$SDK/build-tools/ets-loader/node_modules/typescript/bin/tsc"
-
-[ -d "$SDK/kits" ] || { echo "找不到 SDK：$SDK（先解压 ohos-sdk 的 ets 组件，或用 SDK= 指定）"; exit 3; }
+[ -f "$TSC" ] || { echo "SDK 里没有内置 tsc：$TSC"; exit 3; }
 [ -d "$SRC" ] || { echo "找不到源码目录：$SRC（用 SRC= 指定）"; exit 4; }
 
 # 0) SDK 自带的 ArkTS 注解语法（@interface）普通 TS 解析不了，就地降级（幂等）

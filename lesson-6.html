@@ -35,6 +35,7 @@
     <a href="#result">查出什么</a>
     <a href="#limit">边界</a>
     <a href="#run">自己复跑</a>
+    <a href="#build">真打包</a>
   </div>
 
   <h2 id="wall">一、撞墙在哪</h2>
@@ -101,7 +102,7 @@
     <li>✅ 检了：类型、导入、参数形状、枚举值、返回值用法、<code class="inline">as</code> 断言合法性、异常处理</li>
     <li>⚠️ 没检：容器自身的属性链（挂在 <code class="inline">Column/Row/Stack</code> 上的 <code class="inline">.width()</code> 等被 <code class="inline">__ui</code> 的 <code class="inline">any</code> 吃掉了）</li>
     <li>⚠️ 没检：父子节点语义（<code class="inline">ListItem</code> 必须挂 <code class="inline">List</code> 下这类约束，靠编译器之外的规则）</li>
-    <li>⚠️ 没做：hvigor 打包、签名、真机安装；ArkTS lint 规则集（禁 <code class="inline">any</code>、禁结构化赋值等）</li>
+    <li>⚠️ 没做：签名、真机安装；ArkTS lint 规则集（禁 <code class="inline">any</code>、禁结构化赋值等）。hvigor 打包已在第七节补上</li>
   </ul>
   <p>措辞要准：这是<strong>官方 SDK 声明级类型检查通过</strong>，不是"打包成功"。下一步接 hvigor + <code class="inline">build-profile.json5</code>，SDK 已经在手，只差工程骨架和 ohpm。</p>
 
@@ -112,6 +113,27 @@
 SDK=./sdk/ets SRC=../../source ./run.sh         # 结果写 tsc-report.txt
 ./selftest.sh                                   # 反证：必须能抓出注入的错误</code></pre>
   <p>退出码：0 干净，1 有 error，3/4 是 SDK 或源码路径不对。想换版本，改 <code class="inline">fetch-sdk.sh</code> 里的 <code class="inline">URL</code> 即可。</p>
+
+  <h2 id="build">七、再进一步：真打出了 HAP</h2>
+  <p>类型检查通过还不算“编译过”。同一条镜像通道上还躺着官方命令行工具整包——<code class="inline">harmonyos/compiler/hvigor/26.0.0.621/command-line-tools.tar</code>，336 MB，里面 <code class="inline">bin/hvigorw</code>、<code class="inline">bin/ohpm</code>、<code class="inline">tool/node</code>、<code class="inline">hvigor-ohos-plugin</code> 全齐，同样不需要华为账号。</p>
+  <p>把它和上一节的 SDK 拼起来，按 DevEco 的工程结构搭骨架（<code class="inline">build-profile.json5</code>、<code class="inline">hvigorfile.ts</code>、<code class="inline">oh-package.json5</code>、<code class="inline">module.json5</code>、资源目录），把前五课的代码整块塞进 <code class="inline">entry</code>，跑一条命令：</p>
+  <pre><code>hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon</code></pre>
+  <p>结果：<strong>BUILD SUCCESSFUL in 8 s 702 ms</strong>，产物 <code class="inline">entry-default-unsigned.hap</code> 149 KB，包内是 <code class="inline">ets/modules.abc</code>（66 KB 的字节码）、<code class="inline">module.json</code>、<code class="inline">resources.index</code>、<code class="inline">pkgSdkInfo.json</code>。工程与产物都在仓库 <code class="inline">project/</code> 下。</p>
+  <p>编译器这一路还吐了 5 条配置级拦路虎，全踩通了：</p>
+  <table>
+    <thead><tr><th>报错码</th><th>真正的原因</th><th>解法</th></tr></thead>
+    <tbody>
+      <tr><td><code class="inline">00303034</code></td><td>OpenHarmony 工程必须显式写 <code class="inline">compileSdkVersion</code></td><td>补字段</td></tr>
+      <tr><td><code class="inline">00306042</code></td><td>API 26 起版本号必须是字符串 <code class="inline">"26.0.0"</code>，写数字 <code class="inline">26</code> 不行</td><td>三个字段统一字符串</td></tr>
+      <tr><td><code class="inline">00303208</code></td><td>找不到 SDK</td><td><code class="inline">local.properties</code> 写 <code class="inline">sdk.dir</code>，或设 <code class="inline">OHOS_BASE_SDK_HOME</code></td></tr>
+      <tr><td><code class="inline">00308018</code></td><td><code class="inline">The SDK management mode has changed</code>：SDK 目录必须叫平台版本 <code class="inline">26.0.0</code>，不是 <code class="inline">26</code></td><td>重命名目录</td></tr>
+      <tr><td><code class="inline">00303060</code></td><td><code class="inline">syscap</code> 交集为空：OpenHarmony SDK 的 <code class="inline">device-define</code> 里没有 <code class="inline">phone</code></td><td><code class="inline">deviceTypes</code> 改 <code class="inline">["default","tablet"]</code></td></tr>
+    </tbody>
+  </table>
+  <p>还有一条真代码问题：<code class="inline">ArkTS:WARN Index.ets:58 'getContext' has been deprecated</code>。改成 <code class="inline">this.getUIContext().getHostContext() as common.UIAbilityContext</code> 后重跑，警告清零。这是第 3 课留下的写法，属于“只有真编译器才会告诉你”的那类问题。</p>
+  <div class="note">
+    <strong>还差什么。</strong>产物是 <strong>unsigned</strong>，真机装不上：签名要 <code class="inline">.p12</code> 与 <code class="inline">.cer</code>，其中证书申请走 AGC（要账号与实名）。所以准确表述是：<strong>编译、打包通过；签名与真机安装未做</strong>。
+  </div>
 
   <p><a href="index.html">← 回到目录</a></p>
 </main>

@@ -10,11 +10,11 @@
     "experimentalDecorators": true,
     "baseUrl": ".",
     "paths": {
-      "@ohos/*": ["/tmp/ohsdk/ohos-sdk/linux/ets/api/@ohos.*"],
-      "@ohos.*": ["/tmp/ohsdk/ohos-sdk/linux/ets/api/@ohos.*"],
-      "@kit.*": ["/tmp/ohsdk/ohos-sdk/linux/ets/kits/@kit.*"],
-      "@systemapi/*": ["/tmp/ohsdk/ohos-sdk/linux/ets/api/@systemapi.*"]
+      "@ohos/*": ["/tmp/clt/sdk/26.0.0/ets/api/@ohos.*"],
+      "@ohos.*": ["/tmp/clt/sdk/26.0.0/ets/api/@ohos.*"],
+      "@kit.*": ["/tmp/clt/sdk/26.0.0/ets/kits/@kit.*"],
+      "@systemapi/*": ["/tmp/clt/sdk/26.0.0/ets/api/@systemapi.*"]
     }
   },
-  "include": ["src/**/*.ts", "shims/**/*.d.ts", "/tmp/ohsdk/ohos-sdk/linux/ets/component/**/*.d.ts"]
+  "include": ["src/**/*.ts", "shims/**/*.d.ts", "/tmp/clt/sdk/26.0.0/ets/component/**/*.d.ts"]
 }
