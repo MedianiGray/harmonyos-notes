@@ -22,6 +22,12 @@ export interface ProgressResp {
   total: number;
 }
 
+export interface TokenResp {
+  token: string;
+  user: string;
+  expiresAt: number;
+}
+
 export interface ToggleResp {
   requestId: string;
   done: number[];
@@ -30,10 +36,55 @@ export interface ToggleResp {
 
 // 预览器/模拟器里 10.0.2.2 指向宿主机；真机换成电脑局域网 IP，或换成你的服务端域名
 const BASE: string = 'http://10.0.2.2:8787';
-// 与 server.mjs 的 APP_KEY 对应。真实 AGC 由平台侧 token 承担，客户端不存密钥
-const APP_KEY: string = 'learn-demo-key';
+// 账号名只用于换 token；真实场景这里是校园统一认证 / OAuth 的回调结果
+const ACCOUNT: string = 'qzy';
+
+// token 放模块级内存：不落盘、不进包，进程结束即失效；真实项目里由平台 SDK 托管
+let token: string = '';
+let tokenUser: string = '';
+let tokenExp: number = 0;
+
+async function login(user: string): Promise<string> {
+  let req: http.HttpRequest | null = null;
+  try {
+    req = http.createHttp();
+    const resp: http.HttpResponse = await req.request(BASE + '/auth/token', {
+      method: http.RequestMethod.POST,
+      expectDataType: http.HttpDataType.STRING,
+      connectTimeout: 8000,
+      readTimeout: 8000,
+      header: { 'Content-Type': 'application/json' },
+      extraData: '{"user":"' + user + '"}'
+    });
+    if (resp.responseCode !== http.ResponseCode.OK) {
+      throw new Error('换 token 失败：' + resp.responseCode);
+    }
+    const text: string = resp.result as string;
+    const data: TokenResp = JSON.parse(text) as TokenResp;
+    token = data.token;
+    tokenUser = data.user;
+    tokenExp = data.expiresAt;
+    return token;
+  } catch (e) {
+    throw e as Error;
+  } finally {
+    if (req !== null) {
+      req.destroy();
+    }
+  }
+}
+
+// 提前 60 秒续签，避免"请求发出去了 token 刚好过期"
+async function ensureToken(user: string): Promise<string> {
+  const now: number = Date.now();
+  if (token !== '' && tokenUser === user && tokenExp - 60000 > now) {
+    return token;
+  }
+  return await login(user);
+}
 
 async function call(path: string, method: http.RequestMethod, body: string): Promise<string> {
+  const bearer: string = await ensureToken(ACCOUNT);
   // createHttp 也会抛，放进 try 外会跳过 finally 的销毁
   let req: http.HttpRequest | null = null;
   try {
@@ -45,13 +96,15 @@ async function call(path: string, method: http.RequestMethod, body: string): Pro
       readTimeout: 8000,
       header: {
         'Content-Type': 'application/json',
-        'x-app-key': APP_KEY
+        'Authorization': 'Bearer ' + bearer
       },
       extraData: body
     });
     const text: string = resp.result as string;
     if (resp.responseCode === http.ResponseCode.UNAUTHORIZED) {
-      throw new Error('云侧拒绝：APP_KEY 不匹配');
+      // token 过期或被篡改：清掉本地缓存，下次调用自动重签
+      token = '';
+      throw new Error('云侧拒绝：token 无效或已过期');
     }
     if (resp.responseCode !== http.ResponseCode.OK) {
       throw new Error('云函数返回 ' + resp.responseCode + '：' + text);

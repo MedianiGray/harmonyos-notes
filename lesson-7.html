@@ -35,6 +35,7 @@
     <a href="#probe">匿名能到哪</a>
     <a href="#own">自建一套</a>
     <a href="#client">客户端进包</a>
+    <a href="#order">先鉴权后托管</a>
     <a href="#switch">换真 AGC 要改几行</a>
     <a href="#limit">边界</a>
     <a href="#run">复跑</a>
@@ -95,7 +96,39 @@ entry-default-unsigned.hap  180 KB → 3.3 MB</code></pre>
   </ul>
   <p>Index 页加了「自建云」按钮：先拉云函数清单，再读一次云数据库进度，两个结果一起回填界面。构建结果 <code>BUILD SUCCESSFUL</code>，类型检查 <code>error=0 warning=0</code>。</p>
 
-  <h2 id="switch">六、换真 AGC 到底要改几行</h2>
+  <h2 id="order">六、顺序：先收鉴权，再换托管</h2>
+  <p>云开发最容易做反的一步是"先有账号再动手"。这里的次序按阻力排：</p>
+  <table>
+    <tr><th>步</th><th>做什么</th><th>外部依赖</th><th>能否自己闭环</th></tr>
+    <tr><td>1</td><td>三层能力跑通（云函数/库/存储）</td><td>一台能起进程的机器</td><td>能</td></tr>
+    <tr><td>2</td><td>收掉共享 key，换成服务端签发 token</td><td>无</td><td>能</td></tr>
+    <tr><td>3</td><td>客户端编译进包，两道校验清零</td><td>无</td><td>能</td></tr>
+    <tr><td>4</td><td>换 AGC 托管</td><td>账号 + 实名 + 三项服务开通</td><td>不能，等人</td></tr>
+    <tr><td>5</td><td>签名装真机</td><td>调试证书</td><td>不能，等人</td></tr>
+  </table>
+  <p>理由很直白：第 1–3 步的阻力是"写代码"，第 4–5 步的阻力是"别人给你授权"。把能自己闭环的先做完，等账号到位时只剩下换地址和换凭据——<strong>不会因为等授权而停工</strong>。反过来先等账号，前三步的成本一分没省，只是白等。</p>
+  <p class="note">共享 key 那版（<code>x-app-key</code>）不是最终形态，它只是第 1 步的临时凭据。第 2 步已经换成了 token。</p>
+
+  <h3>鉴权怎么换的</h3>
+  <p>服务端加一个换 token 的端点，其余全部改成 Bearer 校验，<strong>uid 从 token 里解出来，不再信 query 里的 <code>user</code></strong>：</p>
+  <pre><code>POST /auth/token {"user":"qzy"}
+→ {"token":"eyJzdWIi....","user":"qzy","expiresAt":1796091439902}
+
+之后所有请求： Authorization: Bearer &lt;token&gt;
+token = base64url(claims) + "." + HMAC-SHA256(claims, AUTH_SECRET)
+claims = {"sub":"qzy","exp":now+2h}</code></pre>
+  <p>实测四条：</p>
+  <table>
+    <tr><th>动作</th><th>结果</th></tr>
+    <tr><td>不带 token 调 <code>/fn/lessons</code></td><td><code>401</code></td></tr>
+    <tr><td>改掉 token 最后一个字符</td><td><code>401</code>（签名对不上）</td></tr>
+    <tr><td>拿 qzy 的 token，query 写 <code>user=lisi</code></td><td>仍返回 qzy 的数据（<code>{"user":"qzy","done":[3]}</code>）——冒充无效</td></tr>
+    <tr><td>用户名给 <code>"a"</code>（长度不合法）</td><td><code>400</code></td></tr>
+  </table>
+  <p>客户端侧对应改动：token 放模块级内存（不落盘、不进包、进程结束即失效），提前 60 秒续签；收到 401 就清缓存、下次自动重签。两处异常处理都补了 <code>catch</code>——<code>createHttp()</code> 也会抛，只写 <code>finally</code> 不写 <code>catch</code> 时类型检查器照样给 <code>TS28040</code>，这一条是它第二次替我抓到的。</p>
+  <p>换 AGC 时这一层同样不需要重写：AGC 由平台签发 token，客户端调 <code>cloud.callFunction</code> 时 SDK 自己带凭据，<code>ensureToken()</code> 整段可以删掉。</p>
+
+  <h2 id="switch">七、换真 AGC 到底要改几行</h2>
   <p>业务层不动，只换 <code>call()</code> 的实现：</p>
   <table>
     <tr><th>自建写法</th><th>AGC 写法</th></tr>
@@ -106,25 +139,26 @@ entry-default-unsigned.hap  180 KB → 3.3 MB</code></pre>
   </table>
   <p>差别只在"谁托管、谁签发凭据"。所以先自建不是绕路，是<strong>把接口形状先钉死</strong>，换托管时不用重写业务。</p>
 
-  <h2 id="limit">七、边界（这段别跳过）</h2>
+  <h2 id="limit">八、边界（这段别跳过）</h2>
   <ul>
-    <li>共享 <code>APP_KEY</code> 不是鉴权体系，只能挡路人，挡不住拿到 key 的人；真上线要按用户签发 token。</li>
+    <li>token 只是<strong>凭证机制</strong>，不是身份系统：<code>/auth/token</code> 现在只认用户名，谁都能给自己签一个。接真身份源（校园统一认证 / OAuth / 短信）是第 4 步之前必须补的一环。</li>
+    <li><code>AUTH_SECRET</code> 默认值是写死的 <code>demo-secret-change-me</code>，上线必须用环境变量换掉，且不能进仓库。</li>
     <li>没有 HTTPS，明文传输；只在局域网或调试期用。</li>
     <li>JSON 文件单机写，多人并发会丢更新；要并发就上 SQLite 事务或真数据库。</li>
     <li>云函数没有隔离与配额，一个死循环会拖垮整个进程。</li>
     <li>AGC 侧仍未验证的部分：真实云函数调用、CloudDB 权限、agconnect-services.json 初始化——这些要账号，属本人操作。</li>
   </ul>
 
-  <h2 id="run">八、自己复跑</h2>
+  <h2 id="run">九、自己复跑</h2>
   <pre><code># 起自建云
 cd cloud &amp;&amp; ./start.sh            # 或 PORT=8787 node server.mjs
 
 # 三条链路自查
-K='x-app-key: learn-demo-key'
-curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8787/fn/lessons      # 401
-curl -s -H "$K" -X POST localhost:8787/fn/lessons?user=qzy                      # 课程清单
-curl -s -H "$K" -X POST -d '{"lessonId":3}' localhost:8787/fn/toggle?user=qzy   # 写库
-curl -s -H "$K" localhost:8787/db/progress?user=qzy                             # 读库
+AUTH_SECRET=demo-secret-change-me PORT=8787 node server.mjs
+T=$(curl -s -X POST -d '{"user":"qzy"}' localhost:8787/auth/token | jq -r .token)
+curl -s -H "Authorization: Bearer $T" -X POST localhost:8787/fn/lessons   # 课程清单
+curl -s -H "Authorization: Bearer $T" -X POST -d '{"lessonId":3}' localhost:8787/fn/toggle
+curl -s -H "Authorization: Bearer $T" localhost:8787/db/progress          # uid 来自 token
 
 # 端侧真编译
 cd ../hvigor-project &amp;&amp; ./build.sh

@@ -1,11 +1,13 @@
 // 极简“云”：云函数 + 云数据库 + 云存储，零第三方依赖，JSON 文件做持久化
 // 只为验证端到端链路，不做生产设计（无并发控制、无备份、无 HTTPS）
 import { createServer } from 'node:http'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const PORT = Number(process.env.PORT || 8787)
-const APP_KEY = process.env.APP_KEY || 'learn-demo-key'
+const AUTH_SECRET = process.env.AUTH_SECRET || 'demo-secret-change-me'
+const TOKEN_TTL = 2 * 60 * 60 * 1000   // 2 小时
 const ROOT = new URL('.', import.meta.url).pathname
 const DB_FILE = join(ROOT, 'data.json')
 const BLOB_DIR = join(ROOT, 'blobs')
@@ -24,6 +26,28 @@ const LESSONS = [
   { id: 6, title: '让代码被真正校验', minutes: 30, chapter: '工程' },
 ]
 
+// —— 鉴权：服务端签发 token，客户端只持有 token，不再共享一把 key
+const b64 = (buf) => Buffer.from(buf).toString('base64url')
+const sign = (payload) => createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url')
+const issue = (uid) => {
+  const body = b64(JSON.stringify({ sub: uid, exp: Date.now() + TOKEN_TTL }))
+  return { token: `${body}.${sign(body)}`, expiresAt: Date.now() + TOKEN_TTL, user: uid }
+}
+// 验签 + 过期，返回 uid；任一不过返回 null
+const verify = (token) => {
+  if (typeof token !== 'string' || token.indexOf('.') < 0) return null
+  const i = token.lastIndexOf('.')
+  const body = token.slice(0, i)
+  const sig = token.slice(i + 1)
+  const want = sign(body)
+  if (sig.length !== want.length) return null
+  if (!timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return null
+  let claims
+  try { claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) } catch { return null }
+  if (!claims || typeof claims.exp !== 'number' || claims.exp < Date.now()) return null
+  return typeof claims.sub === 'string' ? claims.sub : null
+}
+
 const send = (res, code, body) => {
   const data = typeof body === 'string' ? body : JSON.stringify(body)
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' })
@@ -41,11 +65,21 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, '')
   if (path === '/health') return send(res, 200, { ok: true, ts: Date.now() })
 
-  // 鉴权：真实 AGC 用 AGC 侧 token，这里用共享 key 代替
-  if (req.headers['x-app-key'] !== APP_KEY) return send(res, 401, { error: 'unauthorized' })
+  // —— 换 token：这是"身份源"的位置。演示版只认用户名，接真身份时换这里（短信/校园统一认证/OAuth）
+  if (path === '/auth/token' && req.method === 'POST') {
+    const body = await readJson(req)
+    const uid = String(body.user || '').trim()
+    if (!/^[a-z0-9_-]{3,24}$/i.test(uid)) return send(res, 400, { error: 'bad_user' })
+    return send(res, 200, issue(uid))
+  }
+
+  // —— 鉴权：Bearer token，uid 从 token 推出来，不信 query 里的 user
+  const auth = req.headers['authorization'] || ''
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
+  const uid = verify(token)
+  if (!uid) return send(res, 401, { error: 'unauthorized', hint: '先 POST /auth/token 取 token' })
 
   const db = load()
-  const uid = url.searchParams.get('user') || 'default'
 
   // —— 云函数：课程清单 + 完成态
   if (path === '/fn/lessons' && req.method === 'POST') {
