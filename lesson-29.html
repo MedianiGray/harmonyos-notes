@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>29 · 分片落盘：让写入不再随人数变慢 | 鸿蒙学习记录</title>
+<meta name="description" content="users 按 uid 散到 256 个分片，只写脏片。20 万用户 52 MB 库，单次写仍 1 ms，200 次连发 154 ms。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html" aria-current="page">29</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>分片落盘：让写入不再随人数变慢</h1>
+  <p class="lead">上一课把写合并了，但一次 flush 仍要序列化整库。这次把 users 拆开——20 万用户、52 MB，单次写还是 1 ms。</p>
+
+  <div class="meta">
+    <span class="chip ok">256 片，只写脏片</span>
+    <span class="chip ok">1k → 200k 连发 149 → 154 ms</span>
+  </div>
+
+  <h2>做法</h2>
+  <p><code>users</code> 按 <code>uid</code> 的 sha256 前两位散到 256 个文件（<code>store/users-xx.json</code>，每片约 150 人、几十 KB）；<code>data.json</code> 只留账号与会话。写的时候只碰被改到的那一片，内存里用 <code>shardIndex</code> 记「片 → uid 集合」，避免切片时遍历全库。</p>
+  <p>老库不用手工搬：首次启动若 <code>data.json</code> 里还有 <code>users</code>，自动拆片、重写 core，幂等。</p>
+
+  <h2>连带动的三处</h2>
+  <ul>
+    <li>备份 <code>tar</code> 加 <code>store</code>；目录不存在时用空参数，不因缺目录失败。</li>
+    <li>坏档自愈原来只解 <code>data.json</code>，现在探测备份里有没有 <code>store/</code>，有就一起还原——否则回退只救回账号、进度全丢。</li>
+    <li>演练加一幕：某片写坏，服务照起、坏片改名留证、其余分片不受牵连。</li>
+  </ul>
+
+  <h2>结果</h2>
+  <table>
+    <tr><th>用户数</th><th>库总量</th><th>单次 PUT</th><th>200 次连发</th></tr>
+    <tr><td>1,000</td><td>250 KB</td><td>1 ms</td><td>149 ms</td></tr>
+    <tr><td>10,000</td><td>2.6 MB</td><td>1 ms</td><td>123 ms</td></tr>
+    <tr><td>50,000</td><td>12.9 MB</td><td>1 ms</td><td>152 ms</td></tr>
+    <tr><td>200,000</td><td>52.1 MB</td><td>1 ms</td><td>154 ms</td></tr>
+  </table>
+  <p>从 1k 到 200k，连发只差 5 ms——写入成本与库规模脱钩。单文件在 50k 时是 276 ms，且随规模线性涨。</p>
+
+  <h2>代价</h2>
+  <ul>
+    <li>占空间变大：50k 时 12.9 MB vs 6.9 MB（每片都有缩进与重复结构）。</li>
+    <li>256 片是固定的，用户量上千万要再分一层。</li>
+    <li>读仍是全内存，进程内存随用户数线性涨（200k 约 100 MB）。</li>
+  </ul>
+  <p>回归：演练 16 条、多设备合并 14 条、注销 14 条、改密策略，全过。</p>
+
+  <p class="footer-note">改动：<code>server.mjs</code> 分片层（读片/写片/迁移/坏片隔离）、<code>ops/backup.sh</code>、<code>ops/drill.mjs</code>（+4 条）、<code>ops/bench.mjs</code>（统计含 store）。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
