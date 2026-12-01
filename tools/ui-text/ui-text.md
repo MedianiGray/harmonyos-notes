@@ -1,6 +1,6 @@
 # 界面文本纸面稿（中英对照 + 宽度估算）
 
-资源 124 条；被界面引用的 112 处；单行控件按估算 px 超 300 的 0 处。
+资源 124 条；被界面引用的 111 处；单行控件按估算 px 超 300 的 0 处。
 
 宽度单位是 em（CJK 一字记 1.0，ASCII 字母记 0.52），只用于排序与预警，不是像素。
 
@@ -74,13 +74,13 @@
 
 | key | 中文 | English | 宽(中/英) | 比 | 单行 | 估算px |
 | --- | --- | --- | --- | --- | --- | --- |
-| rem_perm_unchecked | 未检查 | Not checked | 3 / 5.46 | 1.82 | 否 | 108 |
 | rem_perm_ok | 已授权 | Granted | 3 / 3.64 | 1.21 | 否 | 83 |
 | rem_perm_no_degraded | 未授权（已降级为页内提示） | Not granted (falls back to an in-page note) | 12.8 / 20.54 | 1.6 | 否 | 320 |
+| rem_perm_no | 未授权 | Not granted | 3 / 5.46 | 1.82 | 否 | 108 |
+| rem_perm_unchecked | 未检查 | Not checked | 3 / 5.46 | 1.82 | 否 | 108 |
 | rem_tip_note_on | 通知已打开 | Notifications enabled | 5 / 10.66 | 2.13 | 否 | 181 |
 | rem_tip_note_off | 你拒绝了通知，提醒只能显示在本页 | You declined notifications; reminders stay on this page | 15.9 / 26.78 | 1.68 | 否 | 407 |
 | rem_tip_bad_time | 时间要是 0-23 时、0-59 分 | Hour must be 0-23 and minute 0-59 | 11.84 / 15.6 | 1.32 | 否 | 250 |
-| rem_perm_no | 未授权 | Not granted | 3 / 5.46 | 1.82 | 否 | 108 |
 | rem_tip_need_perm | 通知没开，先点「申请通知权限」 | Notifications are off — tap “Request permission” first | 14.7 / 27.4 | 1.86 | 否 | 416 |
 | rem_notice_title | 该打卡了 | Time to check in | 4 / 7.54 | 1.89 | 否 | 138 |
 | rem_tip_registered | 已登记 #%d，约 %d 小时后触发 | Registered #%d, fires in about %d h | 13.28 / 16.64 | 1.25 | 否 | 265 |
@@ -102,8 +102,6 @@
 | rem_btn_task_start | 开始后台任务（10 分钟） | Start background task (10 min) | 11.1 / 14.56 | 1.31 | 否 | 221 |
 | rem_hint_agent | 提醒由系统代理托管，应用退到后台也会响；通知被拒后只剩页内提示 | Reminders are hosted by the system agent and still fire in background; if notifications are denied only the in-page note remains | 30.8 / 61.36 | 1.99 | 否 | 707 |
 | rem_title | 打卡提醒 | Check-in reminder | 4 / 8.58 | 2.15 | 导航栏 | 152 |
-
-（rem_perm_ok 在本页被引用 2 次）
 
 ## pages/SessionsPage.ets
 

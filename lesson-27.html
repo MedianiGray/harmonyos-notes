@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>27 · 把「语言切换会残留」从口头警告变成一条机器规则 | 鸿蒙学习记录</title>
+<meta name="description" content="上一课把中英混排写成边界，这一课不再当警告：tip 从存字符串改成存资源引用，permText 从存译文改成存状态，并给这件事加了一道能抓坏自己的守门。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html">18 结构守门</a>
+      <a href="lesson-19.html">19 文案外置</a>
+      <a href="lesson-20.html">20 卡片链路</a>
+      <a href="lesson-21.html">21 多设备合并</a>
+      <a href="lesson-22.html">22 故障演练</a>
+      <a href="lesson-23.html">23 弱网兜底</a>
+      <a href="lesson-24.html">24 守门漂移</a>
+      <a href="lesson-25.html">25 运行时文案</a>
+      <a href="lesson-26.html">26 纸面审稿</a>
+      <a href="lesson-27.html" aria-current="page">27 语言残留</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>把「语言切换会残留」从口头警告变成一条机器规则</h1>
+  <p class="lead">上一课结尾把它写成边界：「<code>@State</code> 里已取好的 <code>tip</code> 不会自动重取，会出现中英混排」。写成边界就等于放过。这一课把它改掉，并且让守门盯着，下次谁再犯就红。</p>
+
+  <div class="meta">
+    <span class="chip ok">tip 全量改存资源引用</span>
+    <span class="chip ok">新增守门 + 4 条反证</span>
+    <span class="chip ok">HAP 3,687,113 B</span>
+  </div>
+
+  <h2 id="root">一、根因：存的是「快照」还是「引用」</h2>
+  <p>同一个界面文字，有两种存法，差别只在一个词：</p>
+  <ul>
+    <li><code>this.tip = tr(ctx, $r('app.string.login_tip_ok'))</code> —— 现在就把资源解析成 <code>"登录成功"</code> 存进去。<strong>这是一张快照</strong>，语言切了它还是中文。</li>
+    <li><code>this.tip = $r('app.string.login_tip_ok')</code> —— 存的是引用。渲染时组件去向资源表要当前语言的值，<strong>重建一次就跟着换</strong>。</li>
+  </ul>
+  <p>上一课之所以只能用快照，是因为 <code>tip</code> 声明成 <code>string</code>。但 <code>ResourceStr</code> 本身就是 <code>string | Resource</code> 的联合——把声明改成 <code>ResourceStr</code>，两种赋值都合法。这一步不做，后面全是补救。</p>
+
+  <h2 id="chain">二、改成引用后，跟着崩的三处</h2>
+  <p>类型一改，三个地方立刻不成立，这也是为什么它一直没被改：</p>
+  <table>
+    <tr><th>原来的写法</th><th>为什么崩</th><th>怎么改</th></tr>
+    <tr><td><code>this.tip = this.tip + 后缀</code></td><td>两个 <code>Resource</code> 不能相加</td><td>后缀单独存 <code>tipExtra</code>，界面上多加一行 <code>Text</code></td></tr>
+    <tr><td><code>if (this.tip !== '')</code></td><td><code>Resource</code> 不能和字符串比较</td><td>改用 <code>hasTip: boolean</code>，每个赋值点置位</td></tr>
+    <tr><td><code>'通知权限：' + this.permText</code></td><td><code>permText</code> 是已翻译的串，做 <code>%s</code> 参数后语言切换仍是旧值</td><td>存状态枚举 <code>perm: 'ok' | 'no' | 'degraded' | 'unchecked'</code>，渲染时 <code>permLabel()</code> 现取</td></tr>
+  </table>
+  <p>第三条最值得记：<strong>只要一个值要参与翻译，它就不能被"翻译成字符串"存起来</strong>。它得保留成可比较的状态，把取文案推迟到渲染那一刻。</p>
+  <p>反过来看会话页的 <code>ago()</code>——它返回「3 分钟前」这种字符串，看起来同样有问题，但它是<strong>在 <code>build()</code> 里被调用的</strong>，每次重建都会重算，所以天然跟随语言。区别不在返回值是什么，而在<strong>算的时机是"存下来"还是"现算"</code>。</p>
+
+  <h2 id="code">三、改完长这样</h2>
+  <pre><code>@State tip: ResourceStr = '';
+@State hasTip: boolean = false;
+@State tipExtra: ResourceStr = '';
+@State hasExtra: boolean = false;
+
+// 赋值：引用 + 置位，错误消息本来就是 string，ResourceStr 也接
+this.tip = $r('app.string.idx_err_cloud', (e as Error).message);
+this.hasTip = true;
+
+// 渲染
+if (this.hasTip) { Text(this.tip) }
+if (this.hasExtra) { Text(this.tipExtra) }</code></pre>
+  <p>注意 <code>$r('app.string.idx_err_cloud', msg)</code> 这种<strong>带参引用</strong>同样是引用：参数是 <code>Resource</code> 的 params，渲染时才格式化。上一课用 <code>getStringSync</code> 取串的地方，大部分因此可以退回 <code>$r</code>；<code>tr</code> 只留给真正需要字符串做逻辑的两处（<code>permLabel()</code>、<code>ago()</code>）。</p>
+
+  <h2 id="guard">四、然后给这件事立个守门</h2>
+  <p>改完一遍不代表以后不犯。写了 <code>tools/i18n/lang-state.mjs</code>，规则只有一条，但很硬：</p>
+  <p><strong><code>@State xxx: string</code> 的字段，只要被 <code>tr()</code>／<code>trArgs()</code> 的返回值直接赋值 → FAIL</strong>。因为那正是一张快照。</p>
+  <p>第一版规则误报了：它把 <code>if (this.perm === 'ok')</code> 里的 <code>===</code> 当成赋值，一路跨行匹配到下面的 <code>return tr(...)</code>，于是刚改好的 <code>perm</code> 被判违规。两处修正——赋值号加后向断言 <code>(?&lt;![=!&lt;&gt;])</code> 排除 <code>===</code>／<code>!==</code>，匹配不跨换行——之后：</p>
+<pre><code>PASS  没有 @State string 直接存已翻译文案
+10 PASS · 0 FAIL（检查 10 个 @State string 字段）</code></pre>
+
+  <h2 id="neg">五、四条反证</h2>
+<pre><code>PASS  基线零违规
+PASS  直接赋值被抓          （注入 @State demo: string + this.demo = tr(...)）
+PASS  违规点名到字段
+PASS  ResourceStr 不误报    （同名字段换成 ResourceStr，立刻放行）</code></pre>
+  <p>第 4 条是关键：守门必须能区分「引用」与「快照」，否则要么全放过、要么把正确写法也拦下来。第 3 条顺带证明它报的是<strong>字段名</strong>不是行号，读的人知道去哪改。</p>
+
+  <h2 id="build">六、产物</h2>
+<pre><code>rm -rf entry/build &amp;&amp; ./build.sh → BUILD SUCCESSFUL 1 min 1 s 351 ms
+entry-default-unsigned.hap  3,682,056 → 3,687,113 B（+5,057）
+harmony-learn-1.0.1-signed.hap 3,752,712 B · 验签通过 · 篡改反证符合预期
+占位符对账 119 处全过 · 语言残留 10 字段 0 违规 · 文案 lint 124 条中英一致
+结构守门 0 FAIL（多出的 tipExtra 一行已确认并更新基线）</code></pre>
+  <p>+5 KB 换掉一个「切语言后界面中英混排」的持久缺陷，这笔账不用算。</p>
+
+  <h2 id="limit">七、还没验的那一层</h2>
+  <p>必须说清楚：这一课证明的是<strong>机制正确</strong>——界面里存的是引用、不是快照，渲染时才解析。但「切换系统语言时，ArkUI 是否真的重建这些页面」这一步，<strong>没有设备验不了</strong>。如果系统只是把资源表换成新语言而页面不重建，那把 <code>tip</code> 从快照改引用也不会立刻刷新——只是下一次重建时它会跟上，而旧写法永远不会。</p>
+  <p>换句话说：这一课把「必然错」修成「机制上对、触发时机待验」。剩下这一层，确实是设备的事。</p>
+
+  <p class="footer-note">新增：<code>tools/i18n/lang-state.mjs</code>、<code>tools/i18n/lang-state-neg.mjs</code>；改动：<code>Index.ets</code>／<code>LoginPage.ets</code>／<code>ReminderPage.ets</code>／<code>SessionsPage.ets</code> 的 tip 与权限状态。跑法：<code>node tools/i18n/lang-state.mjs &amp;&amp; node tools/i18n/args-check.mjs</code>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

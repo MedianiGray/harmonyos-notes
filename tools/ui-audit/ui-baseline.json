@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T06:02:32.426Z",
+  "generatedAt": "2026-12-01T12:33:24.728Z",
   "pages": {
     "DetailPage": {
       "components": [
@@ -21,7 +21,7 @@
       "onAppear": 0,
       "pushPath": 0,
       "pop": 2,
-      "lines": 112
+      "lines": 114
     },
     "Index": {
       "components": [
@@ -47,6 +47,7 @@
         "8:Search",
         "10:Text",
         "10:Text",
+        "10:Text",
         "10:List",
         "14:ListItem",
         "16:Row",
@@ -55,14 +56,14 @@
         "20:Text",
         "18:Text"
       ],
-      "componentsCount": 29,
+      "componentsCount": 30,
       "onClick": 7,
       "onChange": 1,
       "onSubmit": 0,
       "onAppear": 0,
       "pushPath": 6,
       "pop": 1,
-      "lines": 352
+      "lines": 402
     },
     "LoginPage": {
       "components": [
@@ -92,7 +93,7 @@
       "onAppear": 0,
       "pushPath": 0,
       "pop": 1,
-      "lines": 193
+      "lines": 207
     },
     "ReminderPage": {
       "components": [
@@ -123,7 +124,7 @@
       "onAppear": 0,
       "pushPath": 0,
       "pop": 0,
-      "lines": 217
+      "lines": 253
     },
     "SessionsPage": {
       "components": [
@@ -160,7 +161,7 @@
       "onAppear": 0,
       "pushPath": 0,
       "pop": 0,
-      "lines": 230
+      "lines": 246
     },
     "StatsPage": {
       "components": [

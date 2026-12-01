@@ -7,8 +7,10 @@ export struct ReminderPage {
   stack: NavPathStack = new NavPathStack();
   @State hourText: string = '20';
   @State minuteText: string = '00';
-  @State permText: string = '';
-  @State tip: string = '';
+  // 存"权限状态"而不是"翻译好的字符串"：语言切换后由 permLabel() 重新取当前语言
+  @State perm: string = 'unchecked';
+  @State tip: ResourceStr = '';
+  @State hasTip: boolean = false;
   @State registered: number = 0;
   @State taskRunning: boolean = false;
   @State busy: boolean = false;
@@ -19,12 +21,26 @@ export struct ReminderPage {
   }
 
   aboutToAppear(): void {
-    this.permText = tr(this.ctx(), $r('app.string.rem_perm_unchecked'));
+    this.perm = 'unchecked';
+  }
+
+  // 渲染时才取文案，保证语言切换后重建立刻跟上
+  private permLabel(): string {
+    if (this.perm === 'ok') {
+      return tr(this.ctx(), $r('app.string.rem_perm_ok'));
+    }
+    if (this.perm === 'degraded') {
+      return tr(this.ctx(), $r('app.string.rem_perm_no_degraded'));
+    }
+    if (this.perm === 'no') {
+      return tr(this.ctx(), $r('app.string.rem_perm_no'));
+    }
+    return tr(this.ctx(), $r('app.string.rem_perm_unchecked'));
   }
 
   async refresh(): Promise<void> {
     const ok: boolean = await noticeEnabled();
-    this.permText = ok ? tr(this.ctx(), $r('app.string.rem_perm_ok')) : tr(this.ctx(), $r('app.string.rem_perm_no'));
+    this.perm = ok ? 'ok' : 'no';
     this.registered = await validReminders();
   }
 
@@ -32,15 +48,15 @@ export struct ReminderPage {
     this.busy = true;
     try {
       const ok: boolean = await askNoticePermission(this.ctx());
-      this.permText = ok
-        ? tr(this.ctx(), $r('app.string.rem_perm_ok'))
-        : tr(this.ctx(), $r('app.string.rem_perm_no_degraded'));
+      this.perm = ok ? 'ok' : 'degraded';
       this.tip = ok
-        ? tr(this.ctx(), $r('app.string.rem_tip_note_on'))
-        : tr(this.ctx(), $r('app.string.rem_tip_note_off'));
+        ? $r('app.string.rem_tip_note_on')
+        : $r('app.string.rem_tip_note_off');
+      this.hasTip = true;
       this.registered = await validReminders();
     } catch (e) {
       this.tip = (e as Error).message;
+      this.hasTip = true;
     } finally {
       this.busy = false;
     }
@@ -48,27 +64,31 @@ export struct ReminderPage {
 
   async register(): Promise<void> {
     this.busy = true;
-    this.tip = '';
+    this.hasTip = false;
     try {
       const h: number = parseInt(this.hourText, 10);
       const m: number = parseInt(this.minuteText, 10);
       if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
-        this.tip = tr(this.ctx(), $r('app.string.rem_tip_bad_time'));
+        this.tip = $r('app.string.rem_tip_bad_time');
+        this.hasTip = true;
         return;
       }
       const ok: boolean = await noticeEnabled();
       if (!ok) {
-        this.permText = tr(this.ctx(), $r('app.string.rem_perm_no'));
-        this.tip = tr(this.ctx(), $r('app.string.rem_tip_need_perm'));
+        this.perm = 'no';
+        this.tip = $r('app.string.rem_tip_need_perm');
+        this.hasTip = true;
         return;
       }
       const id: number = await scheduleDaily(h, m, tr(this.ctx(), $r('app.string.rem_notice_title')), tr(this.ctx(), $r('app.string.rem_notice_body')));
       this.registered = await validReminders();
       const delay: number = nextTriggerDelay(h, m, Date.now());
       const hours: number = Math.round(delay / 3600000 * 10) / 10;
-      this.tip = trArgs(this.ctx(), $r('app.string.rem_tip_registered'), [id, hours]);
+      this.tip = $r('app.string.rem_tip_registered', id, hours);
+      this.hasTip = true;
     } catch (e) {
-      this.tip = trArgs(this.ctx(), $r('app.string.rem_tip_reg_fail'), [(e as Error).message]);
+      this.tip = $r('app.string.rem_tip_reg_fail', (e as Error).message);
+      this.hasTip = true;
     } finally {
       this.busy = false;
     }
@@ -78,7 +98,8 @@ export struct ReminderPage {
     this.busy = true;
     const ok: boolean = await cancelAllReminders();
     this.registered = await validReminders();
-    this.tip = ok ? tr(this.ctx(), $r('app.string.rem_tip_cleared')) : tr(this.ctx(), $r('app.string.rem_tip_clear_fail'));
+    this.tip = ok ? $r('app.string.rem_tip_cleared') : $r('app.string.rem_tip_clear_fail');
+    this.hasTip = true;
     this.busy = false;
   }
 
@@ -88,17 +109,20 @@ export struct ReminderPage {
       if (this.task.isRunning()) {
         await this.task.stop(this.ctx());
         this.taskRunning = false;
-        this.tip = tr(this.ctx(), $r('app.string.rem_tip_task_stopped'));
+        this.tip = $r('app.string.rem_tip_task_stopped');
+        this.hasTip = true;
       } else {
         // 10 分钟：与系统对 DATA_TRANSFER 的时限对齐，到点自己收
         const ok: boolean = await this.task.start(this.ctx(), 10 * 60 * 1000);
         this.taskRunning = ok;
         this.tip = ok
-          ? tr(this.ctx(), $r('app.string.rem_tip_task_started'))
-          : tr(this.ctx(), $r('app.string.rem_tip_task_fail'));
+          ? $r('app.string.rem_tip_task_started')
+          : $r('app.string.rem_tip_task_fail');
+        this.hasTip = true;
       }
     } catch (e) {
       this.tip = (e as Error).message;
+      this.hasTip = true;
     } finally {
       this.busy = false;
     }
@@ -139,7 +163,7 @@ export struct ReminderPage {
         .width('100%')
 
         Row({ space: 8 }) {
-          Text(trArgs(this.ctx(), $r('app.string.rem_perm_line'), [this.permText]))
+          Text(trArgs(this.ctx(), $r('app.string.rem_perm_line'), [this.permLabel()]))
             .fontSize(13)
             .fontColor('#374151')
           Button($r('app.string.rem_btn_check'))
@@ -202,7 +226,7 @@ export struct ReminderPage {
             this.toggleTask();
           })
 
-        if (this.tip !== '') {
+        if (this.hasTip) {
           Text(this.tip)
             .fontSize(12)
             .fontColor('#B45309')

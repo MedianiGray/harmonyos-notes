@@ -9,7 +9,8 @@ export struct LoginPage {
   @State user: string = '';
   @State password: string = '';
   @State invite: string = '';
-  @State tip: string = '';
+  @State tip: ResourceStr = '';
+  @State hasTip: boolean = false;
   @State busy: boolean = false;
   @State who: string = '';
   @State logged: boolean = false;
@@ -19,32 +20,36 @@ export struct LoginPage {
     this.logged = isLoggedIn();
     const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
     if (isRevoked()) {
-      this.tip = tr(ctx, $r('app.string.login_tip_revoked'));
+      this.tip = $r('app.string.login_tip_revoked');
+      this.hasTip = true;
     }
   }
 
   async submit(): Promise<void> {
-    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
     this.busy = true;
-    this.tip = '';
+    this.hasTip = false;
     try {
       if (this.mode === 'register') {
         await register(this.user, this.password, this.invite);
-        this.tip = tr(ctx, $r('app.string.login_tip_registered'));
+        this.tip = $r('app.string.login_tip_registered');
+        this.hasTip = true;
         this.mode = 'login';
       } else if (this.mode === 'change') {
         await changePassword(this.password, this.invite);
-        this.tip = tr(ctx, $r('app.string.login_tip_changed'));
+        this.tip = $r('app.string.login_tip_changed');
+        this.hasTip = true;
         this.mode = 'login';
       } else {
         await login(this.user, this.password);
         this.logged = true;
         this.who = loggedUser();
-        this.tip = tr(ctx, $r('app.string.login_tip_ok'));
+        this.tip = $r('app.string.login_tip_ok');
+        this.hasTip = true;
         this.stack.pop();
       }
     } catch (e) {
       this.tip = (e as Error).message;
+      this.hasTip = true;
     } finally {
       this.busy = false;
     }
@@ -55,7 +60,8 @@ export struct LoginPage {
     this.logged = false;
     this.who = '';
     const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
-    this.tip = tr(ctx, $r('app.string.login_tip_logout'));
+    this.tip = $r('app.string.login_tip_logout');
+    this.hasTip = true;
   }
 
   @Builder
@@ -68,7 +74,7 @@ export struct LoginPage {
       .padding({ left: 12, right: 12, top: 6, bottom: 6 })
       .onClick(() => {
         this.mode = value;
-        this.tip = '';
+        this.hasTip = false;
       })
   }
 
@@ -160,7 +166,7 @@ export struct LoginPage {
             .width('100%')
         }
 
-        if (this.tip !== '') {
+        if (this.hasTip) {
           Text(this.tip)
             .fontSize(12)
             .fontColor('#B45309')
