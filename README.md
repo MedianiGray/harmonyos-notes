@@ -48,6 +48,8 @@ cloud/ops/restore.sh <tgz> <dest>        # 先校验再解包
 cloud/ops/rotate-cert.sh                 # 只换服务端证书，CA 不变，客户端不用重发
 cloud/ops/systemd/harmony-cloud.service  # systemd-analyze verify 通过
 cloud/ops/nginx/harmony-cloud.conf       # nginx -t 通过，并真跑通代理
+cloud/ops/watch.mjs                      # 探活+自愈+水位+证书到期+日志轮转
+cloud/ops/watch.mjs --once               # 单次体检，异常 exit 1
 ```
 
 ## 目录

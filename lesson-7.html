@@ -39,6 +39,7 @@
     <a href="#agc-adapter">AGC 适配层</a>
     <a href="#signing">签名闭环</a>
     <a href="#ops">并发与运维</a>
+    <a href="#selfheal">自愈与告警</a>
     <a href="#switch">换真 AGC 要改几行</a>
     <a href="#limit">边界</a>
     <a href="#run">复跑</a>
@@ -262,6 +263,23 @@ java -jar hap-sign-tool.jar verify-app   -inFile signed.hap -outCertChain v.cer 
     <li>nginx 作为 TLS 终止与统一入口，<code>nginx -t</code> → <code>syntax is ok / test is successful</code>，并且真跑起来走通了：<code>https://127.0.0.1:9443/health</code> 返回 200、经代理登录拿到 token。登录接口单独 <code>limit_req</code>，挡住撞库。</li>
   </ul>
   <p class="note">边界：本机没有 docker/systemd 运行时（pid 1 是 dumb-init），所以容器化没做——不做没验过的东西。systemd 只做了语法与单元检查，没有真当服务跑；nginx 是同一份配置换路径后真跑通的。</p>
+
+  <h3 id="selfheal">自愈与告警：崩了、卡了、满了、要过期了</h3>
+  <p><code>ops/watch.mjs</code> 把四件事合成一个零依赖进程：探活、拉活、水位、到期。全部用 Node 内置能力（<code>statfsSync</code> 算磁盘、<code>X509Certificate</code> 读证书有效期），不依赖 openssl 命令。</p>
+  <table>
+    <tr><th>故障</th><th>制造方式</th><th>实测结果</th></tr>
+    <tr><td>进程崩了</td><td><code>kill -9</code> 子进程</td><td><code>01:58:34.528</code> 退出 → <code>01:58:35.536</code> 新进程起，约 <strong>1 秒</strong>，健康 200</td></tr>
+    <tr><td>进程卡死</td><td><code>SIGSTOP</code> 冻住（不响应 SIGTERM）</td><td>3 次探活失败 → 重置 → 5 秒后升级 SIGKILL → 新进程 10608，健康 200</td></tr>
+    <tr><td>磁盘水位</td><td>阈值压到 40%（实际 51.6%）</td><td><code>alert: true</code>，<code>exit 1</code>；阈值 80% 时 <code>alert: false</code>、<code>exit 0</code></td></tr>
+    <tr><td>证书将过期</td><td>签一张 20 天效期证书喂进去</td><td><code>daysLeft: 19 &lt; 30</code>，<code>alert: true</code>，<code>exit 1</code>；真实证书 <code>824</code> 天，<code>exit 0</code></td></tr>
+    <tr><td>日志膨胀</td><td>塞到 <code>6,001,546</code> 字节</td><td>切出 <code>.bak</code>，新日志 <code>186</code> 字节</code></td></tr>
+  </table>
+  <p>两个设计细节值得记：</p>
+  <ul>
+    <li><strong>重置要上闸。</strong>第一版卡死测试里，SIGTERM 被冻住的进程忽略，探活继续失败，于是又触发一次重置，日志里出现两条 <code>重置子进程</code>。加 <code>resetting</code> 标志后，同一轮只触发 <strong>1 次</strong>，剩下的交给 5 秒后的 SIGKILL 升级。</li>
+    <li><strong>告警与流水分离。</strong>所有事件进 <code>watch.log</code>（JSON 行），只有 <code>alert</code> 级别另写一份 <code>alerts.log</code>，接 <code>ALERT_WEBHOOK</code> 就推出去，失败不阻塞主流程。</li>
+  </ul>
+  <p class="note">边界：这是"自己看着自己"——守护进程本身死了没人重启，生产上要叠 systemd 的 <code>Restart=on-failure</code> 或外部探活；阈值是静态的，没有做动态基线。</p>
 
   <h2 id="switch">七、换真 AGC 到底要改几行</h2>
   <p>业务层不动，只换 <code>call()</code> 的实现：</p>
