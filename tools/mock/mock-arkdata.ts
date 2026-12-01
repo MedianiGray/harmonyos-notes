@@ -24,6 +24,16 @@ function rdbBacking(name: string): Map<number, ValuesBucketT> {
   return m;
 }
 
+// 直接往"设备磁盘"的 pref 里塞原值：用于注入坏 JSON、缺时间戳这类不可通过正常写入产生的状态
+export function setPrefRaw(name: string, key: string, value: unknown): void {
+  let m = prefDisk.get(name);
+  if (!m) {
+    m = new Map();
+    prefDisk.set(name, m);
+  }
+  m.set(key, value);
+}
+
 export function resetDisk(): void {
   rdbDisk.clear();
   prefDisk.clear();

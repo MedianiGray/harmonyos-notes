@@ -33,7 +33,7 @@ place CloudClient common/CloudClient
 place SessionsPage pages/SessionsPage
 place LoginPage pages/LoginPage
 place Reminder common/Reminder
-for lf in VersionRule ReminderLogic ProgressLogic WidgetLogic ProgressMerge; do
+for lf in VersionRule ReminderLogic ProgressLogic WidgetLogic ProgressMerge OfflineLogic; do
   node "$HERE/convert.mjs" "$SRC/logic/$lf.ets" "$HERE/src/logic" >/dev/null
 done
 place ReminderPage pages/ReminderPage
@@ -59,6 +59,7 @@ place WidgetCard widget/pages/WidgetCard
   printf "export * from './logic/ProgressLogic';\n"
   printf "export * from './logic/WidgetLogic';\n"
   printf "export * from './logic/ProgressMerge';\n"
+  printf "export * from './logic/OfflineLogic';\n"
 } > "$HERE/src/libcommon.ts"
 
 # 3) 跑检查

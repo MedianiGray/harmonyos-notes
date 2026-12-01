@@ -62,6 +62,7 @@ const check = (name, cond, detail = '') => {
   if (cond) { pass++; console.log('PASS  ' + name); }
   else { fail++; console.log('FAIL  ' + name + ' ' + detail); }
 };
+const truthy = (name, got) => check(name, got === true, String(got));
 const same = (name, got, want) => check(name, JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
 
 const fresh = async () => {
@@ -117,11 +118,53 @@ ark.setQueryFail(true);
 same('query_failure_returns_empty', await s.loadDoneIds(), []);
 ark.setQueryFail(false);
 
-// 7) 全量覆盖语义：第二次保存替换整表
+// 7) 课表缓存：写入后读回一致，且留下时间戳
+ark.resetDisk();
+s = await fresh();
+const twoLessons = [
+  { id: 101, title: '网络分层', chapter: 'L0', desc: '从物理层往上爬', minutes: 25 },
+  { id: 102, title: '声明式 UI', chapter: 'L1', desc: '状态变了界面自己动', minutes: 20 }
+];
+await s.saveLessonsCache(twoLessons);
+let cache = await s.loadLessonsCache();
+same('cache_items_roundtrip', cache.items.length, 2);
+same('cache_first_title', cache.items[0].title, '网络分层');
+truthy('cache_has_timestamp', cache.savedAt > 0);
+
+// 8) 缓存跨重开存活：新 Store 实例仍能读回（弱网兜底靠的就是这份持久化）
+const s2 = await fresh();
+cache = await s2.loadLessonsCache();
+same('cache_survives_reopen', cache.items.length, 2);
+same('cache_survives_reopen_id', cache.items[1].id, 102);
+
+// 9) 坏缓存：JSON 截断时必须降级为空、时间戳归零，不许半份假数据冒充可用
+ark.setPrefRaw('studyStore', 'lessonsCache', '[{"id":101,"title":"网络分层"');
+cache = await fresh().then((x) => x.loadLessonsCache());
+same('bad_cache_returns_empty', cache.items.length, 0);
+same('bad_cache_clears_stamp', cache.savedAt, 0);
+
+// 10) 空课表：写空也要能读回空，且不误报时间戳为 0（写入确实发生过）
+ark.resetDisk();
+s = await fresh();
+await s.saveLessonsCache([]);
+cache = await s.loadLessonsCache();
+same('empty_cache_items', cache.items.length, 0);
+truthy('empty_cache_still_stamped', cache.savedAt > 0);
+
+// 11) 全量覆盖语义：第二次保存替换整表
 s = await fresh();
 await s.saveDoneIds([1, 2]);
 await s.saveDoneIds([2, 3]);
 same('replace_whole_table', await s.loadDoneIds(), [2, 3]);
+
+// 12) 补写覆盖：同一 key 二次写入以后者为准（课表更新不该留旧条目）
+ark.resetDisk();
+s = await fresh();
+await s.saveLessonsCache(twoLessons);
+await s.saveLessonsCache([{ id: 201, title: '只有一课', chapter: 'L2', desc: 'x', minutes: 10 }]);
+cache = await s.loadLessonsCache();
+same('cache_overwrite', cache.items.length, 1);
+same('cache_overwrite_id', cache.items[0].id, 201);
 
 console.log(`\n${pass} PASS · ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

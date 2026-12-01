@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>23 · 弱网兜底：云挂了，用户还能不能打卡 | 鸿蒙学习记录</title>
+<meta name="description" content="服务端可用不等于用户可用。断网时首页一片空白是最差体验，这一课给课程清单加本地缓存与可单测的新鲜度判定。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html">18 结构守门</a>
+      <a href="lesson-19.html">19 文案外置</a>
+      <a href="lesson-20.html">20 卡片链路</a>
+      <a href="lesson-21.html">21 多设备合并</a>
+      <a href="lesson-22.html">22 故障演练</a>
+      <a href="lesson-23.html" aria-current="page">23 弱网兜底</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>弱网兜底：云挂了，用户还能不能打卡</h1>
+  <p class="lead">第 22 课修的是「服务端起不来」，但服务端活着不代表用户能用。校园网一断，首页 <code>catch</code> 里只剩一句「云连接失败」，课表一片空白——<strong>用户连自己能打哪些卡都看不见</strong>。这一课补上离线课表。</p>
+
+  <div class="meta">
+    <span class="chip ok">干净构建 1 min 2 s</span>
+    <span class="chip ok">HAP 3,655,741 B</span>
+    <span class="chip ok">存储替身 21 条 · 单测 44 条 · 全绿</span>
+  </div>
+
+  <h2 id="why">一、为什么不是再包一层 try</h2>
+  <p>原来的失败分支只做了一件事：把异常信息拼进提示语。问题不在没 catch，而在<strong>没有任何本地副本可退</strong>。课表是从云端拉的，拉不到就真的什么都没有，此时 <code>doneIds</code> 还在本地（第 3 课就落了 RDB），于是界面上会出现最尴尬的状态：「已完成 0 / 0」——进度有，课表没有。</p>
+  <p>所以要补的是<strong>一份课表缓存</strong>，不是多一层容错。判据也很简单：断网后用户能不能看见课程列表并继续打卡。</p>
+
+  <h2 id="store">二、先给 Store 加缓存</h2>
+  <p>两份 key：<code>lessonsCache</code> 存课表 JSON，<code>lessonsCacheAt</code> 存写入时间。写的时候两个 key 一起刷，读的时候任何一个不合法就整体降级：</p>
+<pre><code>async saveLessonsCache(items: StudyItem[]) {
+  await pref.put(KEY_LESSONS, JSON.stringify(items));
+  await pref.put(KEY_LESSONS_AT, Date.now().toString());
+  await pref.flush();
+}
+
+async loadLessonsCache(): Promise&lt;CachedLessons&gt; {
+  // JSON 截断 / 类型不对 / 时间戳不是数 → 一律 { items: [], savedAt: 0 }
+}</pre>
+  <p>这里有个刻意的取舍：<strong>坏缓存必须返回空，而不是返回半份</strong>。半份课表比没有更坏——用户会以为课程被删了。</p>
+
+  <h2 id="judge">三、能不能用缓存，抽成纯函数</h2>
+  <p>「要不要信缓存」是产品判断，不能埋在页面的 <code>if</code> 里。抽成 <code>logic/OfflineLogic.ets</code>，三个输入：条数、写入时间、当前时间，加一个过期阈值：</p>
+<pre><code>judgeCache(0,  now, now, 7d) → { usable: false, reason: 'empty'     }
+judgeCache(3,    0, now, 7d) → { usable: false, reason: 'no-stamp'  }
+judgeCache(3, now-8d, now, 7d) → { usable: false, reason: 'stale'  }
+judgeCache(3, now-2h, now, 7d) → { usable: true,  reason: 'fresh'  }
+judgeCache(3, now-30d, now, 0) → { usable: true,  reason: 'fresh'  }   // 阈值 0 = 不按时间判旧
+judgeCache(3, now+2h, now, 7d) → { usable: true,  reason: 'clock-back' }</pre>
+  <p>最后一条是真实场景：用户改了系统时间或跨时区，缓存时间会「来自未来」。这时若按 <code>now - savedAt</code> 算年龄得负数，直接判旧就把可用数据杀掉了。<strong>宁可当成新鲜</strong>，多显示一次旧课表，也不能在时钟错乱时让用户看到空白。</p>
+
+  <h2 id="wire">四、接到首页</h2>
+  <p>成功路径多一句 <code>saveLessonsCache(mapped)</code>；失败路径改成三段：先读缓存、再判可用、可用就顶上并说明来路与年龄。</p>
+<pre><code>catch (e) {
+  const cache = await this.store.loadLessonsCache();
+  const state = judgeCache(cache.items.length, cache.savedAt, Date.now(), 7 * DAY);
+  if (state.usable) {
+    this.items = cache.items;
+    this.tip = '云连接失败，已用离线课表（12 课，缓存于 2 小时前）';
+  } else {
+    this.tip = '云连接失败：' + (e as Error).message;
+  }
+}</pre>
+  <p>提示语里必须带<strong>条数和年龄</strong>。只说「已用离线数据」，用户无法判断这份课表是十分钟前的还是上个月的。</p>
+
+  <h2 id="proof">五、怎么证明它真的能兜住</h2>
+  <p>没有真机，但这两层都能在 Node 里跑真实源文件。存储替身补 11 条，覆盖写入读回、跨实例重开、坏 JSON、空课表、覆盖写：</p>
+<pre><code>PASS  cache_items_roundtrip          2 课写入后读回一致
+PASS  cache_has_timestamp            savedAt &gt; 0
+PASS  cache_survives_reopen          新 Store 实例仍读得回（兜底靠的就是这份持久化）
+PASS  bad_cache_returns_empty        '[...' 截断 → 0 条
+PASS  bad_cache_clears_stamp         同时把 savedAt 归零，不让它冒充新鲜
+PASS  empty_cache_still_stamped      写空也留下时间戳，能分清「没缓存」与「缓存是空的」
+PASS  cache_overwrite                二次写入以后者为准，不留旧条目</code></pre>
+  <p>判定逻辑补 12 条单测（总数 32 → 44），把每个 reason 都钉住；其中 <code>stale</code> 与 <code>clock-back</code> 是同一段代码的两个方向，必须成对测，否则改一处会悄悄翻转另一处。</p>
+
+  <h2 id="build">六、编出来的东西</h2>
+<pre><code>rm -rf entry/build &amp;&amp; ./build.sh
+BUILD SUCCESSFUL in 1 min 2 s 366 ms
+entry-default-unsigned.hap   3,655,741 B   （上一课 3,646,563，+9,178）
+harmony-learn-1.0.1-signed.hap 3,731,855 B
+签名验签通过 · 篡改后验签失败（符合预期）</code></pre>
+  <p>+9 KB 换一个「断网也能看见课表」，这笔账划得来。类型检查 error=0 warning=0；两套守门（结构快照 6 页、文案 lint）0 FAIL。</p>
+
+  <h2 id="limit">七、边界</h2>
+  <ul>
+    <li><strong>缓存只有课表，不含进度</strong>：进度本来就在 RDB（本地真源），不需要缓存；断网时打卡照旧写本地，恢复后再走第 21 课的并集合并。</li>
+    <li><strong>过期只判旧、不删旧</strong>：超过 7 天后缓存仍留在盘上，只是不再自动采用；要不要清理由用户决定。</li>
+    <li>「2 小时前」这类年龄文案仍走 <code>cacheAgeText</code>，四档（刚刚/分钟/小时/天）已测；跨年、夏令时未测。</li>
+    <li>没有真机，<strong>弱网行为只在替身与编译层验证</strong>：真实飞行模式、校园网认证页面劫持（返回 200 但内容是登录页，JSON 解析会失败）都未在设备上跑过。</li>
+    <li>缓存写盘失败只 <code>console.error</code>，不阻塞正常同步；这条取舍意味着极端情况下会「缓存没写成功但用户不知道」。</li>
+  </ul>
+
+  <p class="footer-note">新增：<code>logic/OfflineLogic.ets</code>、<code>Store.saveLessonsCache / loadLessonsCache</code>；改动：<code>Index.ets</code> 同步失败分支。跑法：<code>node verify-src/tools/mock/run-store-mock-tests.mjs</code>、<code>node verify-src/tools/unit/run-local-tests.mjs</code>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

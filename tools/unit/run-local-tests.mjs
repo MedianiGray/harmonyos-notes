@@ -18,7 +18,7 @@ if (!existsSync(TSC)) {
 }
 
 const out = mkdtempSync(join(tmpdir(), 'logic-unit-'))
-const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets', 'ProgressMerge.ets']
+const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets', 'ProgressMerge.ets', 'OfflineLogic.ets']
 const tscRun = spawnSync(process.execPath, [
   TSC, '--target', 'ES2021', '--module', 'commonjs', '--moduleResolution', 'node',
   '--skipLibCheck', '--strict', '--outDir', out, ...files.map(f => join(LOGIC_DIR, f))
@@ -33,6 +33,7 @@ const { nextTriggerDelay } = await import(pathToFileURL(join(out, 'ReminderLogic
 const { makeDoneFlag, countDone } = await import(pathToFileURL(join(out, 'ProgressLogic.js')).href)
 const W = await import(pathToFileURL(join(out, 'WidgetLogic.js')).href)
 const M = await import(pathToFileURL(join(out, 'ProgressMerge.js')).href)
+const O = await import(pathToFileURL(join(out, 'OfflineLogic.js')).href)
 
 const H = 3600 * 1000
 const MIN = 60 * 1000
@@ -44,6 +45,7 @@ const eq = (name, got, want) => {
   if (got === want) { pass++; console.log('PASS  ' + name) }
   else { fail++; console.log('FAIL  ' + name + ' got=' + got + ' want=' + want) }
 }
+const sameJson = (name, got, want) => eq(name, JSON.stringify(got), JSON.stringify(want))
 const ok = (name, cond) => {
   if (cond) { pass++; console.log('PASS  ' + name) }
   else { fail++; console.log('FAIL  ' + name) }
@@ -95,6 +97,21 @@ eq('merge_kept_local', M.mergeDoneIds([1, 2], [2, 3]).keptLocalOnly, 1)
 eq('merge_filter_bad', JSON.stringify(M.mergeDoneIds([1, -1, 1.5, NaN], [2]).done), '[1,2]')
 eq('merge_needs_resend_false', M.needsResend([1, 2], [2, 1]), false)
 eq('merge_needs_resend_true', M.needsResend([1, 3], [1, 2]), true)
+
+// —— 离线兜底判定：能不能用缓存是"要不要对用户诚实"的分界，逐条钉住
+const DAY = 24 * H
+eq('offline_empty_unusable', O.judgeCache(0, base, base, 7 * DAY).usable, false)
+eq('offline_empty_reason', O.judgeCache(0, base, base, 7 * DAY).reason, 'empty')
+eq('offline_no_stamp_unusable', O.judgeCache(3, 0, base, 7 * DAY).usable, false)
+eq('offline_no_stamp_reason', O.judgeCache(3, 0, base, 7 * DAY).reason, 'no-stamp')
+sameJson('offline_fresh_ok', O.judgeCache(3, base - 2 * H, base, 7 * DAY), { usable: true, reason: 'fresh' })
+sameJson('offline_stale_rejected', O.judgeCache(3, base - 8 * DAY, base, 7 * DAY), { usable: false, reason: 'stale' })
+sameJson('offline_never_stale_when_zero_age', O.judgeCache(3, base - 30 * DAY, base, 0), { usable: true, reason: 'fresh' })
+sameJson('offline_clock_back_keeps_data', O.judgeCache(3, base + 2 * H, base, 7 * DAY), { usable: true, reason: 'clock-back' })
+eq('offline_age_text_minutes', O.cacheAgeText(base - 25 * MIN, base), '25 分钟前')
+eq('offline_age_text_hours', O.cacheAgeText(base - 5 * H, base), '5 小时前')
+eq('offline_age_text_days', O.cacheAgeText(base - 3 * DAY, base), '3 天前')
+eq('offline_age_text_just_now', O.cacheAgeText(base - 10 * 1000, base), '刚刚')
 
 console.log(`\n${pass} PASS · ${fail} FAIL（源：${LOGIC_DIR}）`)
 process.exit(fail ? 1 : 0)

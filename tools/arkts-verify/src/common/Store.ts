@@ -1,11 +1,14 @@
 import { preferences, relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
+import { StudyItem } from '../model/StudyItem';
 
 // 打卡记录：底层从 Preferences 换成关系库（RDB），对外 API 一字未改
 const STORE_NAME: string = 'studyStore';
 const KEY_DONE: string = 'doneIds';
 const KEY_MIGRATED: string = 'migratedV2';
 const KEY_TOTAL: string = 'totalLessons';
+const KEY_LESSONS: string = 'lessonsCache';
+const KEY_LESSONS_AT: string = 'lessonsCacheAt';
 const KEY_COUNT: string = 'doneCount';
 const DB_NAME: string = 'study.db';
 const DB_VERSION: number = 2;
@@ -15,6 +18,12 @@ const SQL_CREATE_V2: string = "CREATE TABLE IF NOT EXISTS t_checkin (" +
   'id INTEGER PRIMARY KEY, done_at INTEGER NOT NULL, source TEXT NOT NULL DEFAULT \'local\')';
 const SQL_ADD_SOURCE: string = "ALTER TABLE t_checkin ADD COLUMN source TEXT NOT NULL DEFAULT 'local'";
 const SQL_SELECT_IDS: string = 'SELECT id FROM t_checkin ORDER BY id';
+
+// 课表缓存的返回值：没有缓存时 items 为空、savedAt 为 0
+export interface CachedLessons {
+  items: StudyItem[];
+  savedAt: number;
+}
 
 export class Store {
   // 两条后端：rdb 正常走关系库；初始化失败时退回 Preferences（只读降级，不崩）
@@ -149,6 +158,45 @@ export class Store {
       await pref.flush();
     } catch (e) {
       console.error('[Store] 写课程总数失败：' + JSON.stringify(e));
+    }
+  }
+
+  // 课程清单缓存：弱网/断网时首页还能渲染上次的课表，而不是一片空白
+  async saveLessonsCache(items: StudyItem[]): Promise<void> {
+    const pref: preferences.Preferences | null = this.pref;
+    if (pref === null) {
+      return;
+    }
+    try {
+      await pref.put(KEY_LESSONS, JSON.stringify(items));
+      await pref.put(KEY_LESSONS_AT, Date.now().toString());
+      await pref.flush();
+    } catch (e) {
+      console.error('[Store] 写课表缓存失败：' + JSON.stringify(e));
+    }
+  }
+
+  // 坏缓存一律降级为空，savedAt 归零——不让脏数据冒充"离线可用"
+  async loadLessonsCache(): Promise<CachedLessons> {
+    const pref: preferences.Preferences | null = this.pref;
+    if (pref === null) {
+      const none: CachedLessons = { items: [], savedAt: 0 };
+      return none;
+    }
+    try {
+      const raw: string = await pref.get(KEY_LESSONS, '[]') as string;
+      const at: string = await pref.get(KEY_LESSONS_AT, '0') as string;
+      const parsed: StudyItem[] = JSON.parse(raw) as StudyItem[];
+      const items: StudyItem[] = Array.isArray(parsed) ? parsed : [];
+      const savedAt: number = Number.parseInt(at);
+      const res: CachedLessons = {
+        items: items,
+        savedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : 0
+      };
+      return res;
+    } catch (e) {
+      const bad: CachedLessons = { items: [], savedAt: 0 };
+      return bad;
     }
   }
 
