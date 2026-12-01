@@ -62,6 +62,11 @@ const load = () => {
   if (!db.sessions) db.sessions = {}
   // 兼容旧库：老账号没有 tokenVersion，补 0，否则版本号 +1 会变 NaN
   for (const acc of Object.values(db.accounts)) if (typeof acc.tokenVersion !== 'number') acc.tokenVersion = 0
+  // 会话过期清理：refresh 过期后会话没有保留价值，否则列表会无限变长
+  const t = Date.now()
+  for (const [sid, sess] of Object.entries(db.sessions)) {
+    if (typeof sess.expireAt !== 'number' || sess.expireAt < t) delete db.sessions[sid]
+  }
   return db
 }
 // 原子写：先写 .tmp 再 rename，进程被杀也不会留下半个 JSON
@@ -109,13 +114,15 @@ const noteFail = (uid) => {
 }
 
 const newId = (n = 12) => crypto.randomBytes(n).toString('base64url')
-const issuePair = (db, uid, role, sid, device) => {
+const issuePair = (db, uid, role, sid, device, ip) => {
   const acc = db.accounts[uid]
   const sidNow = sid || newId()
   const jti = newId()
   db.sessions[sidNow] = {
     user: uid, jti, device: String(device || 'unknown').slice(0, 32),
-    createdAt: db.sessions[sidNow] ? db.sessions[sidNow].createdAt : Date.now(), lastSeen: Date.now()
+    ip: String(ip || '').slice(0, 45),
+    createdAt: db.sessions[sidNow] ? db.sessions[sidNow].createdAt : Date.now(), lastSeen: Date.now(),
+    expireAt: Date.now() + REFRESH_TTL
   }
   const exp = Date.now() + ACCESS_TTL
   const accessToken = seal({ sub: uid, role, ver: acc.tokenVersion, sid: sidNow, typ: 'access', kid: KID, iat: Date.now(), exp })
@@ -176,7 +183,7 @@ const server = createServer(async (req, res) => {
       return send(res, 401, { error: 'bad_credentials' })
     }
     fails.delete(uid)
-    const pair = issuePair(db, uid, acc.role, null, body.device)
+    const pair = issuePair(db, uid, acc.role, null, body.device, req.socket.remoteAddress)
     save(db)
     return send(res, 200, pair)
   }
@@ -189,7 +196,7 @@ const server = createServer(async (req, res) => {
     const acc = db.accounts[c.sub]
     const s = db.sessions[c.sid]
     if (!acc || acc.tokenVersion !== c.ver || !s || s.jti !== c.jti) return send(res, 401, { error: 'refresh_revoked' })
-    const pair = issuePair(db, c.sub, acc.role, c.sid, s.device)
+    const pair = issuePair(db, c.sub, acc.role, c.sid, s.device, req.socket.remoteAddress)
     save(db)
     return send(res, 200, pair)
   }
@@ -212,6 +219,19 @@ const server = createServer(async (req, res) => {
     return send(res, 200, { ok: true, user: who.uid, tokenVersion: db.accounts[who.uid].tokenVersion })
   }
 
+  // —— 踢指定设备：只能踢自己的会话，踢当前会话等于登出自己
+  if (path === '/auth/sessions/revoke' && req.method === 'POST') {
+    const db = DB
+    const who = checkAccess(db, bearer(req))
+    if (!who) return send(res, 401, { error: 'unauthorized' })
+    const sid = String((await readJson(req)).sid || '')
+    const s = db.sessions[sid]
+    if (!s || s.user !== who.uid) return send(res, 404, { error: 'no_such_session' })
+    delete db.sessions[sid]
+    save(db)
+    return send(res, 200, { ok: true, sid, self: sid === who.sid })
+  }
+
   // —— 会话列表：哪些设备还连着
   if (path === '/auth/sessions' && req.method === 'GET') {
     const db = DB
@@ -220,7 +240,7 @@ const server = createServer(async (req, res) => {
     save(db)
     const list = Object.entries(db.sessions)
       .filter(([, s]) => s.user === who.uid)
-      .map(([sid, s]) => ({ sid, device: s.device, createdAt: s.createdAt, lastSeen: s.lastSeen }))
+      .map(([sid, s]) => ({ sid, device: s.device, ip: s.ip, createdAt: s.createdAt, lastSeen: s.lastSeen, current: sid === who.sid }))
     return send(res, 200, { user: who.uid, count: list.length, list })
   }
 

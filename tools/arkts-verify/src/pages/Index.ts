@@ -3,8 +3,10 @@ import { StudyItem } from '../model/StudyItem';
 import { Store } from '../common/Store';
 import { fetchLessons, RemoteLesson } from '../common/RemoteLessons';
 import { cloudLessons, cloudProgress, CloudLesson } from '../common/CloudClient';
+import { initAgc, agcLessons, agcProgress } from '../common/AgcCloud';
 import { DetailPage } from './DetailPage';
 import { StatsPage } from './StatsPage';
+import { SessionsPage } from './SessionsPage';
 
 
 
@@ -134,15 +136,19 @@ class Index {
         items: this.items,
         doneIds: this.doneIds
       })
+    } else if (name === 'sessions') {
+      new SessionsPage({ stack: this.pageStack })
     }
   }
 
-  // 自建云：先拉云函数清单，再用一次云数据库读进度
+  // 一条业务代码，两种托管：有 agconnect-services.json 走 AGC，没有走自建云
   async syncFromOwnCloud(): Promise<void> {
     this.syncing = true;
     this.tip = '';
     try {
-      const list: CloudLesson[] = await cloudLessons();
+      const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
+      const useAgc: boolean = await initAgc(ctx);
+      const list: CloudLesson[] = useAgc ? await agcLessons() : await cloudLessons();
       const mapped: StudyItem[] = [];
       for (let i = 0; i < list.length; i++) {
         mapped.push({
@@ -153,10 +159,10 @@ class Index {
           minutes: list[i].minutes
         });
       }
-      const progress = await cloudProgress();
+      const progress = useAgc ? await agcProgress() : await cloudProgress();
       this.items = mapped;
       this.doneIds = progress.done;
-      this.tip = '云端 ' + mapped.length + ' 课，已完成 ' + progress.done.length + ' / ' + progress.total;
+      this.tip = (useAgc ? 'AGC ' : '自建云 ') + mapped.length + ' 课，已完成 ' + progress.done.length + ' / ' + progress.total;
     } catch (e) {
       this.tip = '云连接失败：' + (e as Error).message;
     } finally {
@@ -180,6 +186,16 @@ class Index {
           }))
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
+
+          Button('设备')
+            .height(32)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .margin({ right: 8 })
+            .onClick(() => {
+              this.pageStack.pushPath({ name: 'sessions' });
+            })
 
           Button('自建云')
             .height(32)

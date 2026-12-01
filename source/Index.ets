@@ -6,6 +6,7 @@ import { cloudLessons, cloudProgress, CloudLesson } from '../common/CloudClient'
 import { initAgc, agcLessons, agcProgress } from '../common/AgcCloud';
 import { DetailPage } from './DetailPage';
 import { StatsPage } from './StatsPage';
+import { SessionsPage } from './SessionsPage';
 
 @Entry
 @Component
@@ -132,6 +133,8 @@ struct Index {
         items: this.items,
         doneIds: this.doneIds
       })
+    } else if (name === 'sessions') {
+      SessionsPage({ stack: this.pageStack })
     }
   }
 
@@ -180,6 +183,16 @@ struct Index {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
+
+          Button('设备')
+            .height(32)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .margin({ right: 8 })
+            .onClick(() => {
+              this.pageStack.pushPath({ name: 'sessions' });
+            })
 
           Button('自建云')
             .height(32)

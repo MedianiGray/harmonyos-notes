@@ -32,6 +32,27 @@ export interface TokenPair {
   sid: string;
 }
 
+export interface SessionInfo {
+  sid: string;
+  device: string;
+  ip: string;
+  createdAt: number;
+  lastSeen: number;
+  current: boolean;
+}
+
+export interface RevokeResp {
+  ok: boolean;
+  sid: string;
+  self: boolean;
+}
+
+export interface SessionsResp {
+  user: string;
+  count: number;
+  list: SessionInfo[];
+}
+
 export interface ToggleResp {
   requestId: string;
   done: number[];
@@ -185,4 +206,19 @@ export async function cloudToggle(lessonId: number): Promise<ToggleResp> {
   const payload: string = '{"lessonId":' + lessonId + '}';
   const text: string = await call('/fn/toggle', payload, false);
   return JSON.parse(text) as ToggleResp;
+}
+
+// 会话列表：看有哪些设备连着
+export async function cloudSessions(): Promise<SessionInfo[]> {
+  const text: string = await call('/auth/sessions', '', false);
+  const resp: SessionsResp = JSON.parse(text) as SessionsResp;
+  return resp.list;
+}
+
+// 踢掉指定设备：只能踢自己的，服务端按 token 里的 uid 校验
+export async function cloudRevokeSession(sid: string): Promise<boolean> {
+  const payload: string = '{"sid":"' + sid + '"}';
+  const text: string = await call('/auth/sessions/revoke', payload, false);
+  const r: RevokeResp = JSON.parse(text) as RevokeResp;
+  return r.ok;
 }

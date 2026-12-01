@@ -40,6 +40,7 @@
     <a href="#signing">签名闭环</a>
     <a href="#ops">并发与运维</a>
     <a href="#selfheal">自愈与告警</a>
+    <a href="#sessions">多设备会话</a>
     <a href="#switch">换真 AGC 要改几行</a>
     <a href="#limit">边界</a>
     <a href="#run">复跑</a>
@@ -280,6 +281,27 @@ java -jar hap-sign-tool.jar verify-app   -inFile signed.hap -outCertChain v.cer 
     <li><strong>告警与流水分离。</strong>所有事件进 <code>watch.log</code>（JSON 行），只有 <code>alert</code> 级别另写一份 <code>alerts.log</code>，接 <code>ALERT_WEBHOOK</code> 就推出去，失败不阻塞主流程。</li>
   </ul>
   <p class="note">边界：这是"自己看着自己"——守护进程本身死了没人重启，生产上要叠 systemd 的 <code>Restart=on-failure</code> 或外部探活；阈值是静态的，没有做动态基线。</p>
+
+  <h3 id="sessions">多设备会话：看得见、踢得掉</h3>
+  <p>身份层里 <code>sid</code> 与吊销如果只停在接口，等于没做——学生端看不到"我到底在哪几台设备上登着"，也踢不掉丢的那台。这一层补成界面：</p>
+  <ul>
+    <li><strong>服务端</strong>：会话记录加 <code>ip</code> 与 <code>expireAt</code>；新增 <code>POST /auth/sessions/revoke {sid}</code>，只能踢自己的会话（按 token 里的 uid 校验），踢当前会话等于登出自己；列表返回 <code>current</code> 标记。</li>
+    <li><strong>会话不会无限长</strong>：<code>load()</code> 里按 <code>expireAt</code> 清理过期会话。之前攒了 8 条测试会话，加清理后登录一次只剩 1 条。</li>
+    <li><strong>客户端</strong>：<code>cloudSessions()</code> / <code>cloudRevokeSession(sid)</code>；新增 <code>SessionsPage</code>（NavDestination 子页），首页工具栏加「设备」入口。</li>
+    <li><strong>界面</strong>：设备名 + IP + "x 分钟前活跃" + 本机标；每行一个「踢下线」，本机显示「退出本机」。</li>
+  </ul>
+  <p>实测：</p>
+  <table>
+    <tr><th>动作</th><th>结果</th></tr>
+    <tr><td>phone / tablet / linux-vm 三台登录</td><td>会话 3 条，<code>phone</code> 的 <code>current</code> 为 <code>true</code></td></tr>
+    <tr><td>用 phone 踢掉 tablet</td><td><code>200 {"ok":true,"self":false}</code></td></tr>
+    <tr><td>tablet 拿原 access 再调业务</td><td><code>401</code>（会话已删，不等过期）</td></tr>
+    <tr><td>phone / linux-vm 是否受影响</td><td>都还是 <code>200</code></td></tr>
+    <tr><td>踢一个不存在的 sid</td><td><code>404 no_such_session</code></td></tr>
+    <tr><td>过期会话清理后</td><td>会话数从 8 降到 1</td></tr>
+  </table>
+  <p>ArkTS 又拦下一个真错：<code>NavDestination</code> 上没有 <code>titleMode</code>（那是 <code>Navigation</code> 的属性），改 <code>hideTitleBar(false)</code> 才编过。</p>
+  <p class="note">边界：踢下线是"删服务端会话"，客户端本地还留着 refresh 字符串，下次调用会拿到 401 并自动重登——要彻底清干净得在客户端加"被吊销后清空本地凭据并不自动重登"的开关，这条没做。</p>
 
   <h2 id="switch">七、换真 AGC 到底要改几行</h2>
   <p>业务层不动，只换 <code>call()</code> 的实现：</p>

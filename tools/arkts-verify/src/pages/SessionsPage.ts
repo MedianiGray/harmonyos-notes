@@ -1,0 +1,153 @@
+import { cloudSessions, cloudRevokeSession, SessionInfo } from '../common/CloudClient';
+
+// 登录设备页：列出所有会话，标出本机，可逐个踢掉。踢自己等于登出
+
+export class SessionsPage {
+  constructor(..._args: any[]) {}
+  // ArkTS 组件基类自带的上下文入口，普通 class 里补一个同名桩
+  getUIContext(): any { return null }
+  stack: NavPathStack = new NavPathStack();
+  list: SessionInfo[] = [];
+  tip: string = '';
+  loading: boolean = false;
+
+  aboutToAppear(): void {
+    this.load();
+  }
+
+  async load(): Promise<void> {
+    this.loading = true;
+    this.tip = '';
+    try {
+      this.list = await cloudSessions();
+    } catch (e) {
+      this.tip = '读取失败：' + (e as Error).message;
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  async kick(item: SessionInfo): Promise<void> {
+    try {
+      const ok: boolean = await cloudRevokeSession(item.sid);
+      this.tip = ok ? '已退出 ' + item.device : '退出失败';
+      await this.load();
+    } catch (e) {
+      this.tip = '退出失败：' + (e as Error).message;
+    }
+  }
+
+  // 最近活跃时间：只做到"分钟/小时前"，不引额外格式化库
+  ago(ms: number): string {
+    const diff: number = Date.now() - ms;
+    if (diff < 60000) {
+      return '刚刚';
+    }
+    if (diff < 3600000) {
+      return Math.floor(diff / 60000) + ' 分钟前';
+    }
+    if (diff < 86400000) {
+      return Math.floor(diff / 3600000) + ' 小时前';
+    }
+    return Math.floor(diff / 86400000) + ' 天前';
+  }
+
+  build() {
+    __ui(NavDestination(), (() => {
+      __ui(Column({ space: 14 }), (() => {
+        __ui(Row(), (() => {
+          Text('共 ' + this.list.length + ' 台设备')
+            .fontSize(13)
+            .fontColor('#6B7280')
+            .layoutWeight(1)
+          Button('刷新')
+            .height(30)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .onClick(() => {
+              this.load();
+            })
+        }))
+        .width('100%')
+
+        if (this.tip !== '') {
+          Text(this.tip)
+            .fontSize(12)
+            .fontColor('#B45309')
+            .width('100%')
+        }
+
+        if (this.loading) {
+          LoadingProgress().width(28).height(28).color('#4A90D9')
+        }
+
+        __ui(List({ space: 10 }), (() => {
+          ForEach(this.list, (item: SessionInfo) => {
+            __ui(ListItem(), (() => {
+              __ui(Column({ space: 6 }), (() => {
+                __ui(Row(), (() => {
+                  Text(item.device)
+                    .fontSize(15)
+                    .fontWeight(FontWeight.Medium)
+                    .layoutWeight(1)
+                  if (item.current) {
+                    Text('本机')
+                      .fontSize(11)
+                      .fontColor('#2A6399')
+                      .backgroundColor('#EEF3FA')
+                      .borderRadius(4)
+                      .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                  }
+                }))
+                .width('100%')
+
+                Text((item.ip !== '' ? item.ip + ' · ' : '') + this.ago(item.lastSeen) + '活跃')
+                  .fontSize(12)
+                  .fontColor('#6B7280')
+                  .width('100%')
+
+                __ui(Row(), (() => {
+                  Button(item.current ? '退出本机' : '踢下线')
+                    .height(28)
+                    .fontSize(12)
+                    .backgroundColor(item.current ? '#FDECEC' : '#F3F4F6')
+                    .fontColor(item.current ? '#B42318' : '#374151')
+                    .onClick(() => {
+                      this.kick(item);
+                    })
+                }))
+                .width('100%')
+                .justifyContent(FlexAlign.End)
+              }))
+              .width('100%')
+              .alignItems(HorizontalAlign.Start)
+              .padding(12)
+              .backgroundColor('#FFFFFF')
+              .borderRadius(10)
+            }))
+          }, (item: SessionInfo) => item.sid)
+        }))
+        .width('100%')
+        .layoutWeight(1)
+        .scrollBar(BarState.Off)
+
+        if (this.list.length === 0 && !this.loading) {
+          Text('没有活跃会话，先点首页「云端同步」登录一次')
+            .fontSize(12)
+            .fontColor('#6B7280')
+            .width('100%')
+        }
+      }))
+      .width('100%')
+      .height('100%')
+      .padding(16)
+      .alignItems(HorizontalAlign.Start)
+    }))
+    .title('登录设备')
+    .hideTitleBar(false)
+    .backgroundColor('#F4F3EE')
+    .width('100%')
+    .height('100%')
+  }
+}
