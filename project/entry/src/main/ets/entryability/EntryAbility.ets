@@ -2,7 +2,7 @@ import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { probe } from '../cloud/AgcProbe';
-import { initAgc } from '../common/AgcCloud';
+import { initAgc } from 'libcommon';
 
 const DOMAIN: number = 0x0001;
 

@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { askNoticePermission, cancelAllReminders, nextTriggerDelay, noticeEnabled, scheduleDaily, SyncTask, validReminders } from '../common/Reminder';
+import { askNoticePermission, cancelAllReminders, nextTriggerDelay, noticeEnabled, scheduleDaily, SyncTask, validReminders } from 'libcommon';
 
 // 提醒页：权限 → 登记 → 取消 → 后台任务，一条链路全在界面上可点
 @Component

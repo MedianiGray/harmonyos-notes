@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>18 · 界面结构守门：零设备也能拦住的静默退化 | 鸿蒙学习记录</title>
+<meta name="description" content="路由闭合、清单引用、页面结构快照三类静态检查，加上六条注入故障的反向验证，把白屏、孤儿页、交互静默消失挡在构建之外。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html" aria-current="page">18 结构守门</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>界面结构守门：零设备也能拦住的静默退化</h1>
+  <p class="lead">编译通过不等于应用能打开。鸿蒙里有一类问题<strong>编译器全放行、只有运行时才崩或白屏</strong>：<code>pushPath</code> 的名字拼错、<code>PageMap</code> 少一个分支、清单引用了不存在的字符串、入口 <code>srcEntry</code> 路径对不上。这一课不写测试用例，只造一台守门器，把这类事故挡在构建之外。</p>
+
+  <div class="meta">
+    <span class="chip ok">三类检查 · 0 FAIL 1 WARN</span>
+    <span class="chip ok">六条注入故障全部被抓</span>
+    <span class="chip warn">文案全硬编码：159 处 / 0 处 $r</span>
+  </div>
+
+  <h2 id="why">一、为什么这类问题编译器看不见</h2>
+  <p>ArkTS 的导航是<strong>字符串键</strong>：<code>pushPath({ name: 'reminder' })</code> 里的 <code>name</code> 只是普通字符，<code>PageMap</code> 里 <code>name === 'reminder'</code> 也只是普通比较。两边都对，编译就过；一边拼错，运行时 push 进栈却没有任何 <code>NavDestination</code> 认领，用户看到的是空白页，日志里可能只有一行不痛不痒的告警。<strong>类型系统在这里没有着力点</strong>。</p>
+  <p>清单资源同理：<code>$string:EntryAbility_label</code> 是个字符串字面量，hvigor 里资源合并阶段未必逐条校验，一旦名字写错，表现是启动页标题空白或英文回退，很难第一时间归因。</p>
+
+  <h2 id="what">二、三类检查，全部离线</h2>
+  <table>
+    <tr><th>类别</th><th>核对什么</th><th>拦住的事故</th></tr>
+    <tr><td>清单引用闭合</td><td>module.json5 与 form_config.json 里所有 <code>$string/$color/$media/$profile</code> 在 resources 中存在；所有 <code>srcEntry</code>、卡片 <code>src</code> 文件存在</td><td>启动标题空白、卡片加载不出、Ability 加载失败</td></tr>
+    <tr><td>路由闭合</td><td><code>PageMap</code> 注册名 ↔ 全工程 <code>pushPath</code> 双向比对；非入口页必须被 <code>PageMap</code> 构造；构造的类必须已 import</td><td>点按钮白屏、页面文件成孤儿、类未导入</td></tr>
+    <tr><td>结构快照</td><td>每页抽组件调用序列（含缩进层级）+ 五类交互点计数，与基线比对</td><td>交互被静默删掉、结构块大面积丢失</td></tr>
+  </table>
+
+  <h2 id="run">三、实跑结果</h2>
+<pre><code>PASS  清单资源引用 10 处全部存在（string/color/media/profile）
+PASS  入口 srcEntry / 卡片 src 共 3 条路径全部命中
+PASS  main_pages 声明的 1 个入口页全部存在
+PASS  PageMap 注册 5 条：detail / stats / sessions / login / reminder
+PASS  pushPath 6 处目标全部命中注册表
+PASS  非入口页 5 个全部被 PageMap 引用
+PASS  PageMap 构造的 5 个页面类均已 import
+INFO  页面硬编码中文串 159 处，$r 资源引用 0 处，string.json 共 5 条
+WARN  全工程零 $r 资源引用，文案与界面语言不可替换
+PASS  已写入结构基线（6 页）
+
+0 FAIL · 1 WARN</code></pre>
+  <p>那条 WARN 是这一轮最实在的发现：<strong>string.json 里 5 条字符串全是给系统清单用的，页面文案 159 处全部硬编码在代码里</strong>。界面语言换不了，改一句文案就得动源码。这不是 bug，是这个工程现阶段欠的债，已登记为下一块。</p>
+
+  <h2 id="neg">四、守门器自己也要被守：六条注入故障</h2>
+  <p>检查脚本最怕的不是漏报，是<strong>永远报 PASS 的空壳</strong>。所以第二件事是往工程副本里塞真实事故，看每一条是否都被拦下——跑在临时目录，绝不碰真实工程。</p>
+  <table>
+    <tr><th>注入</th><th>预期</th><th>实测</th></tr>
+    <tr><td>把 <code>pushPath</code> 的 reminder 改成 reminders</td><td>目标未注册</td><td>抓到</td></tr>
+    <tr><td>删掉 <code>PageMap</code> 里 sessions 分支</td><td>孤儿页面</td><td>抓到</td></tr>
+    <tr><td>把 SessionsPage 的 <code>.onClick(</code> 改成 <code>.onFoo(</code></td><td>交互点减少</td><td>抓到</td></tr>
+    <tr><td>清单 label 改成不存在的 <code>EntryAbility_label_v2</code></td><td>清单引用缺失</td><td>抓到</td></tr>
+    <tr><td><code>srcEntry</code> 改成 <code>./ets/EntryAbility.ets</code></td><td>入口文件不存在</td><td>抓到</td></tr>
+    <tr><td>干净副本（对照组）</td><td>0 FAIL</td><td>0 FAIL</td></tr>
+  </table>
+  <p><strong>6 PASS · 0 FAIL</strong>。对照组那一条最关键：它证明零 FAIL 是「真的没事」，而不是「检查器不看」。</p>
+
+  <h2 id="lesson">五、过程中的三个判断</h2>
+  <ul>
+    <li><strong>不做 SQL 式解析器，只抽结构特征</strong>：页面是 ArkTS 不是 JSON，硬造 AST 成本高且脆。用「行首大写标识符 + 缩进深度」抽组件骨架，够用来发现结构块消失，又不会因为改一个颜色值就误报。</li>
+    <li><strong>快照只对「减少」报警，对「增加」提示</strong>：删交互几乎总是事故，加交互通常是有意为之。把两者分级，才不会让人因为噪声关掉守门。</li>
+    <li><strong>基线写进仓库</strong>：基线若只在本机，换台机器就失效；<code>ui-baseline.json</code> 跟工程快照一起提交，克隆下来直接能跑，这才叫可复现。</li>
+  </ul>
+
+  <h2 id="limit">六、边界</h2>
+  <ul>
+    <li>静态检查看不到运行时状态：绑定错、状态没刷新、异步竞态都测不到，真机 UI 自动化仍是最终验收。</li>
+    <li>组件序列靠正则抽取，跨多行的复杂表达式、条件渲染内部的分支结构会漏，属于「能拦住大事故、拦不住小错」的层级。</li>
+    <li>交互点用计数比对，替换而非删除（onClick 换位置）不敏感。</li>
+    <li>工程快照与真实工程需人工同步，本轮已用 rsync 对齐；未做到自动漂移检测。</li>
+  </ul>
+
+  <p class="footer-note">工具：<code>tools/ui-audit/audit.mjs</code>（三类检查 + 基线比对）、<code>tools/ui-audit/neg-test.mjs</code>（六条注入故障）、<code>tools/ui-audit/ui-baseline.json</code>（结构基线）。克隆仓库后 <code>node tools/ui-audit/audit.mjs</code> 即可跑。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
