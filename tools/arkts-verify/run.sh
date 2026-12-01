@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# 用 OpenHarmony SDK 的真实 .d.ts 对仓库里的 .ets 做类型检查
+# 用法: SDK=/path/to/ets SRC=/path/to/source ./run.sh
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+SDK=${SDK:-$HERE/sdk/ets}
+SRC=${SRC:-$HERE/../../verify-src/source}
+TSC="$SDK/build-tools/ets-loader/node_modules/typescript/bin/tsc"
+
+[ -d "$SDK/kits" ] || { echo "找不到 SDK：$SDK（先解压 ohos-sdk 的 ets 组件，或用 SDK= 指定）"; exit 3; }
+[ -d "$SRC" ] || { echo "找不到源码目录：$SRC（用 SRC= 指定）"; exit 4; }
+
+# 0) SDK 自带的 ArkTS 注解语法（@interface）普通 TS 解析不了，就地降级（幂等）
+sed -i -e 's/export @interface/export interface/g' -e 's/@interface/interface/g' "$SDK"/arkts/*.d.ets 2>/dev/null || true
+
+sed "s|__SDK__|$SDK|g" "$HERE/tsconfig.template.json" > "$HERE/tsconfig.json"
+
+# 1) 收集 struct 名（ArkTS 的组件类，调用即实例化）
+STRUCTS=$(grep -hoE 'struct[[:space:]]+[A-Za-z_$][A-Za-z0-9_$]*' "$SRC"/*.ets | awk '{print $2}' | paste -sd, -)
+export STRUCTS
+
+# 2) 按真实工程目录降级成 .ts
+rm -rf "$HERE/src"
+mkdir -p "$HERE/src/model" "$HERE/src/common" "$HERE/src/pages" "$HERE/src/entryformability" "$HERE/src/widget/pages"
+place() { [ -f "$SRC/$1.ets" ] && node "$HERE/convert.mjs" "$SRC/$1.ets" "$HERE/src/$(dirname "$2")" >/dev/null; }
+place StudyItem model/StudyItem
+place Store common/Store
+place RemoteLessons common/RemoteLessons
+place Progress common/Progress
+place Index pages/Index
+place DetailPage pages/DetailPage
+place StatsPage pages/StatsPage
+place EntryFormAbility entryformability/EntryFormAbility
+place WidgetCard widget/pages/WidgetCard
+
+# 3) 跑检查
+"$(command -v node)" "$TSC" -p "$HERE/tsconfig.json" 2>&1 | tee "$HERE/../tsc-report.txt"
+STATUS=${PIPESTATUS[0]}
+ERR=$(grep -c 'error TS' "$HERE/../tsc-report.txt" || true)
+WARN=$(grep -c 'warning TS' "$HERE/../tsc-report.txt" || true)
+echo "-- 结果：error=$ERR warning=$WARN"
+[ "$ERR" -eq 0 ] || exit 1
+exit 0

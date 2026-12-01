@@ -4,7 +4,7 @@
 
 在线版：https://medianigray.github.io/harmonyos-notes/
 
-## 四课
+## 六课
 
 | 课 | 主题 | 落地产物 |
 | --- | --- | --- |
@@ -13,12 +13,14 @@
 | 03 | 打卡落盘与云端同步 | Preferences 的 `put`/`flush`、HTTP 的超时与 `destroy` |
 | 04 | 服务卡片与打包 | Form Kit 卡片、调试签名与发布签名、`.app` 产物 |
 | 05 | 搜索与学习统计 | `Search` 本地过滤、按章节聚合完成率、统计子页 |
+| 06 | 让代码被真正校验 | 匿名拉 OpenHarmony SDK、ArkTS→TS 语法降级、真声明类型检查（0 error），修掉 5 处异常漏洞 |
 
 ## 目录
 
 ```
 index.html            目录页
-lesson-1..4.html      四课正文
+lesson-1..6.html      六课正文
+tools/arkts-verify/   类型检查工具（拉 SDK / 降级 / 跑 tsc / 反证自测）
 source/               ArkTS 源码与配置片段（按工程路径对应）
 assets/style.css      样式
 ```
@@ -29,7 +31,8 @@ assets/style.css      样式
 
 - [x] 五课正文与源码交付
 - [ ] 安装 DevEco Studio（本机未装）
-- [ ] 代码编译验证（当前全部未经编译）
+- [x] 代码类型检查（官方 SDK 声明级，0 error 0 warning，见第 6 课）
+- [ ] hvigor 打包 / 签名 / 真机安装（尚未跑通）
 - [ ] 真机跑通第 3 课验收 2、5 条
 - [ ] 第 4 课卡片真机验收
 - [ ] 选定后续方向：A 完整应用 / B 系统与安全
@@ -47,4 +50,6 @@ assets/style.css      样式
 
 ## 声明
 
-本仓库代码在未安装 DevEco 与 SDK 的机器上写出，**未经编译验证**。首次 Sync 可能出现类型报错，以报错原文为准修正。
+本仓库代码在未安装 DevEco 的机器上写出，**已用 OpenHarmony 官方 SDK 的声明做过严格类型检查**（第 6 课，工具在 `tools/arkts-verify/`）：0 error / 0 warning。
+
+但这**不等于 hvigor 打包通过**：容器自身属性链、父子节点语义、ArkTS lint 规则、签名与真机安装都还没覆盖。首次 Sync 若报错，以报错原文为准。

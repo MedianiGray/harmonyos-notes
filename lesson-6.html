@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>06 · 让代码被真正校验 | 鸿蒙学习记录</title>
+<meta name="description" content="没有 DevEco、没有华为账号，用华为云镜像的 OpenHarmony SDK 与真实 .d.ts，对前五课代码做严格类型检查，揪出 5 处异常处理漏洞。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘与网络</a>
+      <a href="lesson-4.html">04 卡片与打包</a>
+      <a href="lesson-5.html">05 搜索与统计</a>
+      <a href="lesson-6.html" aria-current="page">06 真校验</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>第 6 课：让代码被真正校验</h1>
+  <p class="lead">前五课的代码都有一个尾巴："本机没装 DevEco，没编译过。"这一课把这个尾巴剪掉——在没有 IDE、没有华为账号的 Linux 云主机上，用官方 SDK 的真实声明把 9 个文件过了一遍类型检查。</p>
+
+  <div class="toc">
+    <a href="#wall">撞墙在哪</a>
+    <a href="#break">怎么破的</a>
+    <a href="#how">校验怎么搭</a>
+    <a href="#result">查出什么</a>
+    <a href="#limit">边界</a>
+    <a href="#run">自己复跑</a>
+  </div>
+
+  <h2 id="wall">一、撞墙在哪</h2>
+  <p>想真编译，只有两条路：DevEco Studio（Windows/macOS 图形界面），或命令行工具链（可以跑在 Linux）。前者我这台机器内存 7.4 GB、C 盘余 6.3 GB，离官方要求的 16 GB / 100 GB 差得远；后者正好适合云主机。</p>
+  <p>但华为官方下载页 <code class="inline">developer.huawei.com/consumer/cn/download/command-line-tools</code> 强制华为账号登录，匿名请求回来的是登录页。账号和实名只能本人办，这条不绕。</p>
+
+  <h2 id="break">二、怎么破的：绕到同一个源</h2>
+  <p>HarmonyOS 的商业工具链下载不了，但底座是开源的。华为云镜像站留着 OpenHarmony 的发布件，目录匿名可读：</p>
+  <pre><code>https://repo.huaweicloud.com/openharmony/os/7.0-Release/ohos-sdk-windows_linux-public.tar.gz</code></pre>
+  <p>3.2 GB，实测 20–90 MB/s，两分多钟拉完。里面 <code class="inline">ohos-sdk/linux/ets-linux-x64-26.0.0.38-Beta.zip</code> 解出来就是 SDK 的 ets 组件，包含四样东西：</p>
+  <table>
+    <thead><tr><th>目录</th><th>内容</th><th>意义</th></tr></thead>
+    <tbody>
+      <tr><td><code class="inline">kits/</code></td><td><code class="inline">@kit.ArkData</code>、<code class="inline">@kit.NetworkKit</code>、<code class="inline">@kit.FormKit</code>、<code class="inline">@kit.AbilityKit</code></td><td>前几课用的聚合导入是真实存在的</td></tr>
+      <tr><td><code class="inline">api/</code></td><td><code class="inline">@ohos.data.preferences</code> 等底层模块</td><td>类与方法签名可对账</td></tr>
+      <tr><td><code class="inline">component/</code></td><td><code class="inline">Column</code>、<code class="inline">Text</code>、<code class="inline">Button</code>、<code class="inline">Search</code> 的全局声明</td><td>组件参数与属性类型可校验</td></tr>
+      <tr><td><code class="inline">build-tools/</code></td><td>华为定制的 TypeScript</td><td>不用另装编译器</td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <strong>这说明什么。</strong>第 1 课里"SDK 内置在 DevEco 安装目录"这句结论，在这里得到了实物印证：SDK 就是一堆 <code class="inline">.d.ts</code> 加编译产物，跟 IDE 是否安装无关。有声明，就能校验。
+  </div>
+
+  <h2 id="how">三、校验怎么搭：四步语法降级</h2>
+  <p>麻烦在于 <code class="inline">.ets</code> 不是标准 TypeScript：<code class="inline">struct</code>、装饰器、以及 <code class="inline">Column() { 子节点 }</code> 这种"容器尾块"语法，官方 tsc 直接解析不了（会报 <code class="inline">TS1005 ';' expected</code>）。做法是逐层降到等价 TS：</p>
+  <ol>
+    <li><strong>装饰器剥除</strong>：<code class="inline">@Entry</code>、<code class="inline">@Component</code>、<code class="inline">@State</code>、<code class="inline">@Builder</code>、<code class="inline">@LocalStorageProp(...)</code> 全部去掉——它们只影响运行时生成，不影响类型。</li>
+    <li><strong>struct 变类</strong>：<code class="inline">struct X { ... }</code> → <code class="inline">class X { constructor(..._args: any[]) {} ... }</code>；ArkTS 里"调用即实例化"，所以把 <code class="inline">X({...})</code> 改写成 <code class="inline">new X({...})</code>。</li>
+    <li><strong>容器尾块变闭包</strong>：<code class="inline">Column() { ... }.width('100%')</code> → <code class="inline">__ui(Column(), () => { ... }).width('100%')</code>。<code class="inline">__ui</code> 返回 <code class="inline">any</code>，属性链还能继续编译，子节点里的表达式照样受检。</li>
+    <li><strong>目录还原</strong>：按真实工程结构放回 <code class="inline">pages/ model/ common/ entryformability/ widget/pages/</code>，否则 <code class="inline">import '../model/StudyItem'</code> 解析不到，会冒出二十多条假的"找不到模块"。</li>
+  </ol>
+  <p>再把 <code class="inline">tsconfig</code> 的 <code class="inline">paths</code> 指到真声明：<code class="inline">@kit.* → kits/@kit.*</code>、<code class="inline">@ohos.* → api/@ohos.*</code>，<code class="inline">component/**/*.d.ts</code> 作为全局环境引入。两个坑必须踩掉：</p>
+  <ul>
+    <li><code class="inline">lib</code> 只能留 <code class="inline">ES2021</code>。带上 <code class="inline">DOM</code>，浏览器自带的 <code class="inline">Text</code> 类会顶掉 ArkUI 的 <code class="inline">Text</code>，报出 <code class="inline">TS2348：Value of type '{ new (data?: string): Text }' is not callable</code>——看着像代码错，其实是环境错。</li>
+    <li>SDK 的 <code class="inline">arkts/@arkts.lang.d.ets</code> 用了 <code class="inline">@interface</code> 注解，普通 TS 不认识，报 <code class="inline">TS1128</code>。就地降级成 <code class="inline">interface</code> 即可，脚本里已固化。</li>
+  </ul>
+
+  <h2 id="result">四、查出什么：5 处真漏洞</h2>
+  <p>首轮结果 <strong>0 error，5 条 warning</strong>，全部是 ArkTS 的 <code class="inline">TS28040：Function may throw exceptions. Special handling is required.</code> 翻译过来就是"这个官方 API 会抛异常，你没接"：</p>
+  <table>
+    <thead><tr><th>位置</th><th>调用</th><th>后果</th></tr></thead>
+    <tbody>
+      <tr><td><code class="inline">Store.init</code></td><td><code class="inline">preferences.getPreferences()</code></td><td>沙箱不可写时整个 <code class="inline">aboutToAppear</code> 崩</td></tr>
+      <tr><td><code class="inline">Store.loadDoneIds</code></td><td><code class="inline">this.store.get()</code></td><td>原来 try 只包了 <code class="inline">JSON.parse</code>，读盘失败直接抛</td></tr>
+      <tr><td><code class="inline">Store.saveDoneIds</code></td><td><code class="inline">put()</code> / <code class="inline">flush()</code></td><td>写失败没人接，UI 已乐观更新却没回滚</td></tr>
+      <tr><td><code class="inline">fetchLessons</code></td><td><code class="inline">http.createHttp()</code></td><td>它在 try 外，一抛就跳过 finally 的 <code class="inline">destroy()</code>，连接泄漏</td></tr>
+      <tr><td><code class="inline">fetchLessons</code></td><td>整体缺 catch</td><td>日志缺失，排障只能靠猜</td></tr>
+    </tbody>
+  </table>
+  <p>改法克制，不动行为：</p>
+  <ul>
+    <li><code class="inline">init</code>：包 try/catch，失败把 <code class="inline">store</code> 置空，降级成只读内存，不让页面崩。</li>
+    <li><code class="inline">loadDoneIds</code>：<code class="inline">get</code> 与 <code class="inline">JSON.parse</code> 合并进同一个 try，失败返回 <code class="inline">[]</code>。</li>
+    <li><code class="inline">saveDoneIds</code>：包 try/catch，<strong>记日志后继续 throw</strong>——保住"写失败要回滚 UI"的契约，不能吞。</li>
+    <li><code class="inline">fetchLessons</code>：<code class="inline">let req: http.HttpRequest | null = null</code>，<code class="inline">createHttp()</code> 移进 try，<code class="inline">finally</code> 判空再 <code class="inline">destroy()</code>，并补 catch 记日志后抛。</li>
+  </ul>
+  <p>改完重跑：<strong>error = 0，warning = 0</strong>。</p>
+  <div class="note">
+    <strong>反证测试。</strong>怕这套检查是空跑，往 <code class="inline">Progress.ets</code> 里塞一句 <code class="inline">const __probe: number = "not-a-number"</code>，检查器立刻报 <code class="inline">TS2322: Type 'string' is not assignable to type 'number'</code>。所以上面的 0 是检查出来的，不是跳过去的。
+  </div>
+
+  <h2 id="limit">五、边界：这不是 assembleHap 通过</h2>
+  <ul>
+    <li>✅ 检了：类型、导入、参数形状、枚举值、返回值用法、<code class="inline">as</code> 断言合法性、异常处理</li>
+    <li>⚠️ 没检：容器自身的属性链（挂在 <code class="inline">Column/Row/Stack</code> 上的 <code class="inline">.width()</code> 等被 <code class="inline">__ui</code> 的 <code class="inline">any</code> 吃掉了）</li>
+    <li>⚠️ 没检：父子节点语义（<code class="inline">ListItem</code> 必须挂 <code class="inline">List</code> 下这类约束，靠编译器之外的规则）</li>
+    <li>⚠️ 没做：hvigor 打包、签名、真机安装；ArkTS lint 规则集（禁 <code class="inline">any</code>、禁结构化赋值等）</li>
+  </ul>
+  <p>措辞要准：这是<strong>官方 SDK 声明级类型检查通过</strong>，不是"打包成功"。下一步接 hvigor + <code class="inline">build-profile.json5</code>，SDK 已经在手，只差工程骨架和 ohpm。</p>
+
+  <h2 id="run">六、自己复跑</h2>
+  <p>工具在仓库 <code class="inline">tools/arkts-verify/</code>，三行命令：</p>
+  <pre><code>cd tools/arkts-verify
+./fetch-sdk.sh                                  # 匿名拉 SDK，只解 linux ets，约 135 秒
+SDK=./sdk/ets SRC=../../source ./run.sh         # 结果写 tsc-report.txt
+./selftest.sh                                   # 反证：必须能抓出注入的错误</code></pre>
+  <p>退出码：0 干净，1 有 error，3/4 是 SDK 或源码路径不对。想换版本，改 <code class="inline">fetch-sdk.sh</code> 里的 <code class="inline">URL</code> 即可。</p>
+
+  <p><a href="index.html">← 回到目录</a></p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+
+</body>
+</html>

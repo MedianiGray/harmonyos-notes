@@ -12,8 +12,10 @@ const ENDPOINT: string = 'https://jsonplaceholder.typicode.com/todos';
 
 // 拉取成功返回列表；失败直接 throw，由调用方兜底
 export async function fetchLessons(): Promise<RemoteLesson[]> {
-  const req: http.HttpRequest = http.createHttp();
+  // createHttp 本身也可能抛，放在 try 外会跳过 finally 的销毁
+  let req: http.HttpRequest | null = null;
   try {
+    req = http.createHttp();
     const resp: http.HttpResponse = await req.request(ENDPOINT, {
       method: http.RequestMethod.GET,
       expectDataType: http.HttpDataType.STRING,
@@ -36,9 +38,15 @@ export async function fetchLessons(): Promise<RemoteLesson[]> {
       out.push({ id: raw[i].id, title: raw[i].title, minutes: 30 });
     }
     return out;
+  } catch (e) {
+    // 抛给页面层统一提示“同步失败”，这里只补一条日志便于排查
+    console.error('[RemoteLessons] 拉取失败：' + JSON.stringify(e));
+    throw e as Error;
   } finally {
-    // 用完必须销毁，否则连接不释放
-    req.destroy();
+    // 用完必须销毁，否则连接不释放；createHttp 失败时 req 为空
+    if (req !== null) {
+      req.destroy();
+    }
   }
 }
 

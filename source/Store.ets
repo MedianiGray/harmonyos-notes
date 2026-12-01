@@ -11,18 +11,25 @@ export class Store {
 
   // 在页面 aboutToAppear 里调一次即可
   async init(context: common.UIAbilityContext): Promise<void> {
-    this.store = await preferences.getPreferences(context, { name: STORE_NAME });
+    // getPreferences 会抛异常（参数非法、沙箱不可写等），这里兜住，失败就降级为只读内存
+    try {
+      this.store = await preferences.getPreferences(context, { name: STORE_NAME });
+    } catch (e) {
+      this.store = null;
+      console.error('[Store] 初始化失败：' + JSON.stringify(e));
+    }
   }
 
   async loadDoneIds(): Promise<number[]> {
     if (this.store === null) {
       return [];
     }
-    const raw: string = await this.store.get(KEY_DONE, '[]') as string;
     try {
+      const raw: string = await this.store.get(KEY_DONE, '[]') as string;
       return JSON.parse(raw) as number[];
     } catch (e) {
-      // 数据被写坏时不要炸，返回空列表
+      // get 会抛异常；数据被写坏时也不要炸，统一返回空列表
+      console.error('[Store] 读取失败：' + JSON.stringify(e));
       return [];
     }
   }
@@ -31,8 +38,14 @@ export class Store {
     if (this.store === null) {
       return;
     }
-    await this.store.put(KEY_DONE, JSON.stringify(ids));
-    // 不 flush 只写内存，杀进程就丢
-    await this.store.flush();
+    try {
+      await this.store.put(KEY_DONE, JSON.stringify(ids));
+      // 不 flush 只写内存，杀进程就丢
+      await this.store.flush();
+    } catch (e) {
+      // 写盘失败要往上抛，调用方靠它回滚 UI 状态
+      console.error('[Store] 写入失败：' + JSON.stringify(e));
+      throw e as Error;
+    }
   }
 }
