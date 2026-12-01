@@ -3,10 +3,11 @@
   用法：powershell -File tools\manifest.ps1 -Src D:\out -Out D:\out
 #>
 param(
-  [string]$Src = (Join-Path $PSScriptRoot '..\project\artifact'),
+  [string]$Src = '',
   [string]$Out = $null
 )
 $ErrorActionPreference = 'Stop'
+if (-not $Src) { $Src = Join-Path $PSScriptRoot '..\project\artifact' }
 if (-not $Out) { $Out = $Src }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 

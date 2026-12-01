@@ -4,10 +4,11 @@
 #>
 param(
   [ValidateSet('debug', 'release')][string]$Mode = 'debug',
-  [string]$Root = (Join-Path $PSScriptRoot '..\hvigor-project'),
+  [string]$Root = '',
   [switch]$SkipChecks
 )
 $ErrorActionPreference = 'Continue'
+if (-not $Root) { $Root = Join-Path $PSScriptRoot '..\hvigor-project' }
 
 $need = @(
   @{ Path = Join-Path $Root '.toolchain';        Name = '.toolchain 工具链目录';  Fix = '先跑一遍 fetch-toolchain（Linux）或把 HarmonyOS 命令行工具解到 .toolchain' },

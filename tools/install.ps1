@@ -4,9 +4,10 @@
 #>
 param(
   [Parameter(Mandatory = $true)][string]$Hap,
-  [string]$Root = (Join-Path $PSScriptRoot '..\..\hvigor-project')
+  [string]$Root = ''
 )
 $ErrorActionPreference = 'Stop'
+if (-not $Root) { $Root = Join-Path $PSScriptRoot '..\..\hvigor-project' }
 if (-not (Test-Path $Hap)) { Write-Output "找不到 HAP：$Hap"; exit 4 }
 $hdc = Join-Path $Root '.toolchain\sdk\26.0.0\toolchains\hdc.exe'
 if (-not (Test-Path $hdc)) { Write-Output "找不到 hdc.exe：$hdc"; exit 3 }

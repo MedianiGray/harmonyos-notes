@@ -2,7 +2,8 @@
   上架前自检（Windows 版）。与 tools/preflight.py 同一套判据。
   用法：pwsh -File tools\preflight.ps1 -Root D:\harmony\hvigor-project
 #>
-param([string]$Root = (Join-Path $PSScriptRoot '..\..\hvigor-project'))
+param([string]$Root = '')
+if (-not $Root) { $Root = Join-Path $PSScriptRoot '..\..\hvigor-project' }
 
 $ErrorActionPreference = 'Continue'
 $script:rows = @()
