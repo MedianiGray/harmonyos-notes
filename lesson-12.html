@@ -92,7 +92,20 @@
   <p>没有设备时脚本<strong>退出码 2</strong>，并列出三件事：USB 连接与开发者模式、允许安装未知应用、无线调试 <code>hdc tconn</code>。这是刻意设计：空跑失败只给一行报错，等于把问题丢回给人；给出行前清单，才叫把活干完。</p>
   <p class="note">实跑：无设备 → 退出码 2，清单正常输出。装了设备之后这三步才真正走通，这一步必须你在场。</p>
 
-  <h2 id="limit">四、边界</h2>
+  <h2 id="windows">四、Windows 侧：同一套判据的第二实现</h2>
+  <p>自检要在你自己的机器上跑，就得有 Windows 版。<code>tools/preflight.ps1</code>、<code>tools/install.ps1</code> 与 Python 版同判据，实机跑过。</p>
+  <table>
+    <tr><th>项</th><th>实现方式</th><th>为什么这么选</th></tr>
+    <tr><td>读 PEM 证书有效期</td><td><code>X509Certificate2</code></td><td>不依赖 openssl，Windows 自带 .NET</td></tr>
+    <tr><td>读 HAP 里的 module.json</td><td><code>System.IO.Compression.ZipFile</code></td><td>不依赖 unzip，也不落临时文件</td></tr>
+    <tr><td>读 .json5 配置</td><td>先剥 <code>//</code> 行注释再 <code>ConvertFrom-Json</code></td><td>PowerShell 没有 json5 解析器</td></tr>
+    <tr><td>查设备</td><td>SDK 的 <code>hdc.exe</code>，过滤 <code>[Empty]</code></td><td>[Empty] 不是设备，是"没有设备"的占位串</td></tr>
+  </table>
+  <p><strong>真踩的坑：PowerShell 5.1 按 ANSI 读无 BOM 的 UTF-8 脚本。</strong>中文全变成 <code>鏈繛鎺</code> 这类乱码，其中全角括号 <code>（</code> 被当成非法 token，直接 <code>ParserError</code>，连第一行检查都跑不到。加 UTF-8 BOM 即正常。<strong>Windows 上的 .ps1 一律存 BOM，这条不是风格问题，是能不能跑的问题。</strong></p>
+  <p>实跑（PowerShell 5.1.19041，用脱敏夹具工程验证解析链路）：<strong>14 项 PASS 10 · WARN 3 · FAIL 0，退出码 0</strong>。三条 WARN 都是夹具没带全：两条"权限无对应调用"因为没带 <code>.ets</code> 源码，一条 <code>hdc</code> 因为没带 <code>hdc.exe</code>。</p>
+  <p>无设备分支同样验过：临时编了个只打印 <code>[Empty]</code> 的假 <code>hdc.exe</code>，<code>install.ps1</code> 走到"查设备"就停下，<strong>退出码 2</strong>，行前清单照常输出。</p>
+
+  <h2 id="limit">五、边界</h2>
   <ul>
     <li>自检脚本是 Linux 版（Python 3）；你的 Windows 侧要跑，得有 <code>python</code> 或改写成 PowerShell，<code>hdc</code> 用 SDK 里的 <code>hdc.exe</code>。</li>
     <li>没有设备，<code>install -r</code> 与 <code>bm dump</code> 的真实返回没验过；安装侧错误码（<code>956xxxx</code> 一类）我<strong>没有实测，所以不编进表里</strong>。</li>
