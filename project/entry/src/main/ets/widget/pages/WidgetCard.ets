@@ -13,7 +13,7 @@ struct WidgetCard {
   build() {
     Column() {
       Row() {
-        Text('今日打卡')
+        Text($r('app.string.widget_title'))
           .fontSize(12)
           .fontColor('#6B7280')
         Text(this.doneText)
@@ -46,7 +46,7 @@ struct WidgetCard {
       .margin({ top: 8 })
 
       Row({ space: 8 }) {
-        Button('刷新')
+        Button($r('app.string.widget_refresh'))
           .fontSize(12)
           .height(32)
           .layoutWeight(1)
@@ -60,7 +60,7 @@ struct WidgetCard {
             });
           })
 
-        Button('打开')
+        Button($r('app.string.widget_open'))
           .fontSize(12)
           .height(32)
           .layoutWeight(1)

@@ -8,3 +8,4 @@ export * from './common/Reminder';
 export * from './logic/VersionRule';
 export * from './logic/ReminderLogic';
 export * from './logic/ProgressLogic';
+export * from './logic/WidgetLogic';

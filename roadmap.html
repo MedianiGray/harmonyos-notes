@@ -68,7 +68,7 @@
       <td><strong>L4 工程与发布</strong></td>
       <td>HAP/HAR/HSP 多模块、product 与 target、签名四步、测试（单测/UI 测试）、性能分析、上架材料</td>
       <td>把公共层抽成 HAR，主包只留页面；签名包验签通过；跑一次性能采样（抽模块不等于减包）</td>
-      <td>◐ 真编译、签名、<strong>HAR 多模块</strong>、<strong>性能度量</strong>、<strong>上架前自检</strong>、<strong>上架材料</strong>、<strong>自助注销</strong>、<strong>纯逻辑单测</strong>、<strong>网络与存储 mock</strong>、<strong>界面结构守门</strong>、<strong>多语言资源 lint</strong>有；UI 自动化测试、真机安装、正式上架无</td>
+      <td>◐ 真编译、签名、<strong>HAR 多模块</strong>、<strong>性能度量</strong>、<strong>上架前自检</strong>、<strong>上架材料</strong>、<strong>自助注销</strong>、<strong>纯逻辑单测</strong>、<strong>网络与存储 mock</strong>、<strong>界面结构守门</strong>、<strong>多语言资源 lint</strong>、<strong>卡片链路投影与节流</strong>有；UI 自动化测试、真机安装、正式上架无</td>
     </tr>
     <tr>
       <td><strong>L5 生态专题</strong></td>
@@ -110,7 +110,7 @@
     <tr><td>10</td><td>存储 mock ✅</td><td>ArkData 替身 + 七条数据链路 10 条断言（第 17 课）</td><td>迁移只跑一次；回滚快照可执行</td></tr>
     <tr><td>11</td><td>界面结构守门 ✅</td><td>路由闭合 + 清单引用 + 结构快照，六条注入故障全被抓（第 18 课）</td><td>零设备可跑；页面被静默改动能拦</td></tr>
     <tr><td>12</td><td>文案外置 ◐</td><td>抽取器 + 一页试点 + 多语言 lint 已通（第 19 课）</td><td>153 处待迁；运行时渲染待真机</td></tr>
-    <tr><td>13</td><td>卡片进阶</td><td>动态卡片 + 定时刷新</td><td>刷新节流生效；离线有兜底数据</td></tr>
+    <tr><td>13</td><td>卡片链路 ◐</td><td>节流 + 投影 + 21 条断言（第 20 课）</td><td>手动刷新闭环；定时刷新与真机视觉未验</td></tr>
     <tr><td>14</td><td>AGC 真跑</td><td>换 <code>agconnect-services.json</code> 后三条链路照旧</td><td>只改地址与凭据，界面行为不变</td></tr>
   </table>
 

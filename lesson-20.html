@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>20 · 卡片链路：节流、投影与一条被测试抓出来的真缺陷 | 鸿蒙学习记录</title>
+<meta name="description" content="给 FormKit 造替身，把卡片首次加载、60 秒节流、坏数据容错、刷新失败、可配置分母跑成闭环；测试抓到 Store 迁 RDB 后卡片进度脱节的真缺陷。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html">18 结构守门</a>
+      <a href="lesson-19.html">19 文案外置</a>
+      <a href="lesson-20.html" aria-current="page">20 卡片链路</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>卡片链路：节流、投影与一条被测试抓出来的真缺陷</h1>
+  <p class="lead">卡片是独立进程，<code>onAddForm</code> 只能同步返回，读不了异步 RDB。这一课把卡片数据链路做成可测的：抽出纯逻辑、造 FormKit 替身、跑 21 条断言。<strong>其中最想验的一条“Store 写的数卡片能不能读到”，第一次就红了</strong>——它揪出一个真实架构断裂。</p>
+
+  <div class="meta">
+    <span class="chip ok">21 条断言全 PASS（修复后）</span>
+    <span class="chip ok">真编译 51 s · 签名成功 · 篡改反证失败</span>
+    <span class="chip warn">卡片 UI 刷新视觉、系统限频配额未验</span>
+  </div>
+
+  <h2 id="flaws">一、卡片原来有三处硬伤</h2>
+  <table>
+    <tr><th>问题</th><th>表现</th></tr>
+    <tr><td>总数写死 <code>TOTAL = 4</code></td><td>云端课表一变，卡片分母永远是 4</td></tr>
+    <tr><td>刷新无节流</td><td>桌面连点“刷新”，每次都打一次 <code>updateForm</code></td></tr>
+    <tr><td><code>JSON.parse</code> 裸调</td><td>旧数据或云端回包一旦是坏 JSON，卡片直接崩在桌面上</td></tr>
+  </table>
+
+  <h2 id="logic">二、先把纯逻辑剥出来</h2>
+  <p>新增 <code>libcommon/logic/WidgetLogic.ets</code>，三个不碰任何 Kit 的函数：</p>
+  <ul>
+    <li><code>shouldRefresh(last, now, min)</code>：<code>min ≤ 0</code> 不限频；<code>last ≤ 0</code> 从未刷新；<code>now &lt; last</code> 视为时钟回拨放行，否则按间隔判断。</li>
+    <li><code>parseDoneIds(raw)</code>：坏 JSON、非数组、混入非数字，一律降级为空数组——卡片宁可不显示进度，也不能崩桌面。</li>
+    <li><code>formSnapshot(done, total)</code>：<code>total = 0</code> 时不给算出 NaN，超额完成截断到 100%。</li>
+  </ul>
+  <p>节流的关键取舍：<strong>命中节流时不更新时间戳</strong>。若每次被拦也写时间戳，窗口被不断续命，用户越点越刷不出来；保持“首次放行后 60 秒硬窗口”才对。</p>
+
+  <h2 id="mock">三、FormKit 与同步 Preferences 替身</h2>
+  <p>新增 <code>mock-formkit.ts</code>：<code>FormExtensionAbility</code> 基类（带 context 壳）、<code>formBindingData.createFormBindingData</code>、<code>formProvider.updateForm</code>（成功计数 + 可注入失败）。同时给 <code>mock-arkdata</code> 补上 <code>getPreferencesSync / getSync / putSync / deleteSync</code>——卡片只能用同步 API，这是它与页面最大的不同。</p>
+  <p>替身直接编译<strong>真实的 EntryFormAbility.ets</strong>，不复制逻辑。这样测的是待上线代码，不是影子实现。</p>
+
+  <h2 id="red">四、第一次跑，那条最该过的断言红了</h2>
+<pre><code>PASS  节流：首次放行
+PASS  节流：后续 4 次被拦
+PASS  可配置总数
+FAIL  Store→卡片 分母契约  → got {"doneText":"0 / 12","percent":0}
+                              want {"doneText":"2 / 12","percent":17}</code></pre>
+  <p><strong>这是真缺陷，不是测试写错</strong>。第 8 课把打卡记录从 Preferences 迁到了 RDB，主应用写的是 <code>study.db</code> 的 <code>t_checkin</code>；而卡片仍然从 Preferences 的 <code>doneIds</code> 解析。于是：<strong>应用里打了 2 节，桌面卡片显示 0 节</strong>，而且永远不会自己恢复——两套存储各自为政，用户根本察觉不到哪边错了。</p>
+
+  <h2 id="fix">五、修法：给卡片一张投影表</h2>
+  <p>卡片进程读不了异步 RDB，那就不要让它读 RDB。主应用每次落库后，把卡片需要的那两个聚合值投影到 Preferences：</p>
+  <table>
+    <tr><th>键</th><th>谁写</th><th>谁读</th></tr>
+    <tr><td><code>doneCount</code></td><td><code>Store.saveDoneIds</code> 提交后、降级路径写入后、迁移完成后</td><td>卡片 <code>readDoneCount()</code></td></tr>
+    <tr><td><code>totalLessons</code></td><td><code>Store.saveTotal()</code>（Index 同步课表后调用）</td><td>卡片 <code>readTotal()</code>，缺失回退 4</td></tr>
+  </table>
+  <p>卡片侧保留兼容分支：<strong>读不到 <code>doneCount</code> 时回退解析旧 <code>doneIds</code></strong>，保证老用户升级后卡片不空白。修复后同一条断言转绿：<code>{"doneText":"2 / 12","percent":17}</code>。</p>
+  <p>这条缺陷的教训值得记下：<strong>“存储升级”不是把后端一换就完事</strong>，凡是跨进程读同一份数据的地方，都得同步迁移，否则就会出现“一处对、一处错”的静默分裂。</p>
+
+  <h2 id="run">六、21 条断言的覆盖面</h2>
+  <table>
+    <tr><th>组</th><th>条数</th><th>验什么</th></tr>
+    <tr><td>节流逻辑</td><td>5</td><td>从未刷新 / 间隔不足 / 恰好到点 / 不限频 / 时钟回拨</td></tr>
+    <tr><td>坏数据容错</td><td>4</td><td>坏 JSON / 非数组 / 空串 / 混入非数字</td></tr>
+    <tr><td>进度换算</td><td>3</td><td>total=0 不 NaN / 超额截断 / 半数</td></tr>
+    <tr><td>首次加载</td><td>1</td><td>从设备盘读投影值</td></tr>
+    <tr><td>节流行为</td><td>4</td><td>5 连点只发 1 次 / 窗口不续命 / 无关消息不刷新 / 失败后防抖仍生效</td></tr>
+    <tr><td>跨实例</td><td>1</td><td>两个 ability 实例共享盘上的节流状态</td></tr>
+    <tr><td>契约</td><td>2</td><td>可配置分母 / Store→卡片投影对齐</td></tr>
+  </table>
+
+  <h2 id="build">七、真编译与签名</h2>
+  <ul>
+    <li>干净构建 <code>BUILD SUCCESSFUL in 1 min 1 s 843 ms</code>，增量 <code>51 s 90 ms</code>；</li>
+    <li>HAP <strong>3,634,580</strong> 字节（第 19 课为 3,621,145，本轮 +13,435）；</li>
+    <li>签名产物 <strong>3,706,444</strong> 字节，<code>Verify success</code>，篡改后验签失败——符合预期；</li>
+    <li>双通道：本地单测 26 条全 PASS（新增 11 条卡片逻辑），声明级检查 <code>error=0 warning=0</code>；</li>
+    <li>结构守门 0 FAIL、文案 lint 0 FAIL（新增 3 个卡片 key 中英双份）。</li>
+  </ul>
+
+  <h2 id="limit">八、边界</h2>
+  <ul>
+    <li>卡片视觉刷新、60 秒节流的真实手感、系统对 <code>updateForm</code> 的配额与限频，都必须真机验。</li>
+    <li><code>onFormEvent</code> 的真实触发路径（桌面点按钮 → postCardAction）未验，替身只覆盖了方法本身。</li>
+    <li><code>updateDuration</code> 定时刷新的周期行为与耗电未验，本轮只做手动刷新链路。</li>
+    <li>投影表是最终一致的弱一致方案：主应用被杀在“落库成功、投影未写”的窗口内，卡片会短暂落后，下次任何写入自愈。</li>
+  </ul>
+
+  <p class="footer-note">新增/改动：<code>libcommon/logic/WidgetLogic.ets</code>、<code>Store.saveTotal/writeCardCount</code>、<code>EntryFormAbility</code> 节流与投影读取、<code>WidgetCard</code> 三处文案资源化；测试 <code>tools/mock/mock-formkit.ts</code>、<code>run-widget-mock-tests.mjs</code>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

@@ -52,6 +52,19 @@ class FakePreferences {
 
   async flush(): Promise<void> {
   }
+
+  // 同步三件套：FormExtensionAbility 里 onAddForm 只能同步返回，必须用这套
+  getSync(key: string, def: unknown): unknown {
+    return this.m.has(key) ? this.m.get(key) : def;
+  }
+
+  putSync(key: string, value: unknown): void {
+    this.m.set(key, value);
+  }
+
+  deleteSync(key: string): void {
+    this.m.delete(key);
+  }
 }
 
 export namespace preferences {
@@ -59,6 +72,10 @@ export namespace preferences {
 
   export function getPreferences(_ctx: unknown, options: { name: string }): Promise<FakePreferences> {
     return Promise.resolve(new FakePreferences(options.name));
+  }
+
+  export function getPreferencesSync(_ctx: unknown, options: { name: string }): FakePreferences {
+    return new FakePreferences(options.name);
   }
 }
 

@@ -39,6 +39,18 @@
     {
       "name": "common_back",
       "value": "返回"
+    },
+    {
+      "name": "widget_title",
+      "value": "今日打卡"
+    },
+    {
+      "name": "widget_refresh",
+      "value": "刷新"
+    },
+    {
+      "name": "widget_open",
+      "value": "打开"
     }
   ]
 }

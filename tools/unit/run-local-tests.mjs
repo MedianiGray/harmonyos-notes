@@ -18,7 +18,7 @@ if (!existsSync(TSC)) {
 }
 
 const out = mkdtempSync(join(tmpdir(), 'logic-unit-'))
-const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets']
+const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets']
 const tscRun = spawnSync(process.execPath, [
   TSC, '--target', 'ES2021', '--module', 'commonjs', '--moduleResolution', 'node',
   '--skipLibCheck', '--strict', '--outDir', out, ...files.map(f => join(LOGIC_DIR, f))
@@ -31,6 +31,7 @@ if (tscRun.status !== 0) {
 const { encodeVersionCode, parseVersion } = await import(pathToFileURL(join(out, 'VersionRule.js')).href)
 const { nextTriggerDelay } = await import(pathToFileURL(join(out, 'ReminderLogic.js')).href)
 const { makeDoneFlag, countDone } = await import(pathToFileURL(join(out, 'ProgressLogic.js')).href)
+const W = await import(pathToFileURL(join(out, 'WidgetLogic.js')).href)
 
 const H = 3600 * 1000
 const MIN = 60 * 1000
@@ -71,6 +72,19 @@ eq('count_done_hits', countDone([1, 2, 3], makeDoneFlag([1, 2, 5])), 2)
 eq('count_done_out_of_range', countDone([9, 10], makeDoneFlag([1])), 0)
 // 09:00 → 23:59 是 14 小时 59 分（10:00 起算才是 13h59）
 eq('minute_boundary', nextTriggerDelay(23, 59, base), 14 * H + 59 * MIN)
+
+// 卡片刷新逻辑
+eq('widget_never_refreshed', W.shouldRefresh(0, 1000, 60000), true)
+eq('widget_too_soon', W.shouldRefresh(1000, 60000, 60000), false)
+eq('widget_exactly_due', W.shouldRefresh(1000, 61000, 60000), true)
+eq('widget_unlimited', W.shouldRefresh(1000, 1001, 0), true)
+eq('widget_clock_back', W.shouldRefresh(61000, 1000, 60000), true)
+eq('widget_bad_json', JSON.stringify(W.parseDoneIds('{oops')), '[]')
+eq('widget_non_array', JSON.stringify(W.parseDoneIds('{"a":1}')), '[]')
+eq('widget_mixed', JSON.stringify(W.parseDoneIds('[1,"x",2,null,3]')), '[1,2,3]')
+eq('widget_zero_total', JSON.stringify(W.formSnapshot(3, 0)), '{"doneText":"0 / 0","percent":0}')
+eq('widget_overflow', JSON.stringify(W.formSnapshot(9, 4)), '{"doneText":"4 / 4","percent":100}')
+eq('widget_half', JSON.stringify(W.formSnapshot(2, 4)), '{"doneText":"2 / 4","percent":50}')
 
 console.log(`\n${pass} PASS · ${fail} FAIL（源：${LOGIC_DIR}）`)
 process.exit(fail ? 1 : 0)

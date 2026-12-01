@@ -174,6 +174,7 @@ class Index {
       const progress = useAgc ? await agcProgress() : await cloudProgress();
       this.items = mapped;
       this.doneIds = progress.done;
+      await this.store.saveTotal(mapped.length);
       this.tip = (useAgc ? 'AGC ' : '自建云 ') + mapped.length + ' 课，已完成 ' + progress.done.length + ' / ' + progress.total;
     } catch (e) {
       this.tip = '云连接失败：' + (e as Error).message;

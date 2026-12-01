@@ -39,6 +39,18 @@
     {
       "name": "EntryFormAbility_desc",
       "value": "Today's check-in progress"
+    },
+    {
+      "name": "widget_title",
+      "value": "Today's check-in"
+    },
+    {
+      "name": "widget_refresh",
+      "value": "Refresh"
+    },
+    {
+      "name": "widget_open",
+      "value": "Open"
     }
   ]
 }

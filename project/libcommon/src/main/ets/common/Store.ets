@@ -5,6 +5,8 @@ import { common } from '@kit.AbilityKit';
 const STORE_NAME: string = 'studyStore';
 const KEY_DONE: string = 'doneIds';
 const KEY_MIGRATED: string = 'migratedV2';
+const KEY_TOTAL: string = 'totalLessons';
+const KEY_COUNT: string = 'doneCount';
 const DB_NAME: string = 'study.db';
 const DB_VERSION: number = 2;
 
@@ -89,6 +91,7 @@ export class Store {
         await rdb.insert('t_checkin', bucket, relationalStore.ConflictResolution.ON_CONFLICT_IGNORE);
       }
       rdb.commit();
+      await this.writeCardCount(ids.length);
     } catch (e) {
       try {
         rdb.rollBack();
@@ -98,6 +101,7 @@ export class Store {
       throw e as Error;
     }
     await pref.put(KEY_MIGRATED, '1');
+    await pref.put(KEY_COUNT, ids.length.toString());
     await pref.flush();
     } catch (e) {
       console.error('[Store] 旧数据迁移失败：' + JSON.stringify(e));
@@ -133,6 +137,21 @@ export class Store {
   }
 
   // 全量覆盖：先清表再逐条插，整体放一个事务里，失败回滚而不是留半截
+  // 把课程总数落到 studyStore.totalLessons：卡片作为独立进程读不到内存里的 items，
+  // 只能靠这条持久化的分母，否则卡片永远显示旧的写死总数
+  async saveTotal(n: number): Promise<void> {
+    const pref: preferences.Preferences | null = this.pref;
+    if (pref === null || n <= 0) {
+      return;
+    }
+    try {
+      await pref.put(KEY_TOTAL, n.toString());
+      await pref.flush();
+    } catch (e) {
+      console.error('[Store] 写课程总数失败：' + JSON.stringify(e));
+    }
+  }
+
   async saveDoneIds(ids: number[]): Promise<void> {
     const rdb: relationalStore.RdbStore | null = this.rdb;
     if (rdb === null) {
@@ -152,6 +171,7 @@ export class Store {
         await rdb.insert('t_checkin', bucket, relationalStore.ConflictResolution.ON_CONFLICT_REPLACE);
       }
       rdb.commit();
+      await this.writeCardCount(ids.length);
     } catch (e) {
       try {
         rdb.rollBack();
@@ -177,6 +197,21 @@ export class Store {
     }
   }
 
+  // 卡片是独立进程，onAddForm 只能同步返回，读不了异步 RDB。
+  // 所以每次落库后把「已完成数」投影到 Preferences，卡片只认这个数。
+  private async writeCardCount(count: number): Promise<void> {
+    const pref: preferences.Preferences | null = this.pref;
+    if (pref === null) {
+      return;
+    }
+    try {
+      await pref.put(KEY_COUNT, count.toString());
+      await pref.flush();
+    } catch (e) {
+      console.error('[Store] 写卡片投影失败：' + JSON.stringify(e));
+    }
+  }
+
   private async saveToPref(ids: number[]): Promise<void> {
     const pref: preferences.Preferences | null = this.pref;
     if (pref === null) {
@@ -184,6 +219,7 @@ export class Store {
     }
     try {
       await pref.put(KEY_DONE, JSON.stringify(ids));
+      await pref.put(KEY_COUNT, ids.length.toString());
       await pref.flush();
     } catch (e) {
       console.error('[Store] Preferences 写入失败：' + JSON.stringify(e));
