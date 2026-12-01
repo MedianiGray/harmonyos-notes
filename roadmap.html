@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学习蓝图 · 六层一张图 | 鸿蒙学习记录</title>
+<meta name="description" content="鸿蒙应用开发的整体学习蓝图：六层能力，每层一个可交付物、一条验收判据，标注已走完与未开始的部分。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘与网络</a>
+      <a href="lesson-4.html">04 卡片与打包</a>
+      <a href="lesson-5.html">05 搜索与统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="roadmap.html" aria-current="page">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>学习蓝图：六层，每层一个可交付物</h1>
+  <p class="lead">鸿蒙的知识点可以无限铺开，但学习顺序只有一条判断标准：<strong>这一层学完，我手里多了一个别人能复跑的东西吗</strong>。按这个标准把整条路压成六层，每层只挂一件产物和一条判据。</p>
+
+  <div class="meta">
+    <span class="chip ok">L0–L2 已走完</span>
+    <span class="chip warn">L3 部分</span>
+    <span class="chip warn">L4 部分</span>
+    <span class="chip warn">L5 概念层</span>
+  </div>
+
+  <h2 id="layers">六层</h2>
+  <table>
+    <tr><th>层</th><th>学什么</th><th>必须能做出（判据）</th><th>现状</th></tr>
+    <tr>
+      <td><strong>L0 语言底座</strong></td>
+      <td>ArkTS 类型系统、模块与导入、禁 <code>any</code>、对象字面量须带类型、可选链与空安全</td>
+      <td>不查文档能写一个带接口、带泛型约束、过类型检查的纯逻辑模块</td>
+      <td>✅ 五课源码 + tsc 通道反复纠错</td>
+    </tr>
+    <tr>
+      <td><strong>L1 声明式 UI</strong></td>
+      <td>组件、布局（Row/Column/Stack/List/Grid）、样式与自适应、<code>@State</code>/<code>@Prop</code>/<code>@Link</code>、状态管理与渲染触发</td>
+      <td>一个页面：改状态即改界面，横竖屏与不同宽度不塌</td>
+      <td>✅ 首页、统计页、设备页</td>
+    </tr>
+    <tr>
+      <td><strong>L2 应用结构</strong></td>
+      <td>Stage 模型、UIAbility 生命周期、Want、<code>Navigation</code>/<code>NavPathStack</code>、资源与多语言、深浅色</td>
+      <td>三页以上、带参数跳转与返回保态、资源不硬编码</td>
+      <td>✅ 第2课 + 七课累积的 PageMap</td>
+    </tr>
+    <tr>
+      <td><strong>L3 数据与设备能力</strong></td>
+      <td>Preferences / 文件 / RDB、HTTP 与证书、权限申请、通知、后台任务、服务卡片</td>
+      <td>杀进程重开数据还在；一次带鉴权的网络往返；一张桌面卡片读同一数据源</td>
+      <td>◐ Preferences、HTTP+CA、卡片有；<strong>RDB、权限、通知、后台任务无</strong></td>
+    </tr>
+    <tr>
+      <td><strong>L4 工程与发布</strong></td>
+      <td>HAP/HAR/HSP 多模块、product 与 target、签名四步、测试（单测/UI 测试）、性能分析、上架材料</td>
+      <td>把公共层抽成 HAR，主包只留页面；签名包验签通过；跑一次性能采样</td>
+      <td>◐ 真编译与签名闭环有；<strong>多模块、测试、性能、上架无</strong></td>
+    </tr>
+    <tr>
+      <td><strong>L5 生态专题</strong></td>
+      <td>云开发（AGC 云函数/云数据库/云存储）、元服务、分布式、NDK/C++、媒体与图形、AI Kit</td>
+      <td>任选一条专题做出可验证闭环（本地或真服务），而不是只复述概念</td>
+      <td>◐ 云开发用自建等价云跑通；<strong>AGC 真调用、元服务、分布式、NDK 无</strong></td>
+    </tr>
+  </table>
+
+  <h2 id="rules">三条硬规则</h2>
+  <ol>
+    <li><strong>产物锚定。</strong>每层结束必须多一个能跑/能编/能验的东西；没有产物的"学完"不算学完。</li>
+    <li><strong>双通道校验。</strong>一条真编译（hvigor），一条真类型检查（官方 <code>.d.ts</code>）。只靠阅读判断对错，等于没判断。</li>
+    <li><strong>账号墙绕行。</strong>遇到要实名/授权的门槛，先看有没有等价自建路径；有就自己搭，没有就挂起等人，绝不停工。</li>
+  </ol>
+
+  <h2 id="done">已经拿到的证据</h2>
+  <ul>
+    <li><strong>编译</strong>：无 IDE、无账号，镜像站取 SDK，<code>assembleHap</code> 成功，HAP 3.5 MB 级。</li>
+    <li><strong>类型</strong>：官方声明做类型检查，抓出 8 处真漏洞（<code>try</code> 外调用、缺 <code>catch</code>、<code>NavDestination</code> 无 <code>titleMode</code> 等）。</li>
+    <li><strong>数据</strong>：Preferences 落盘、跨页刷新靠读盘，不靠共享变量。</li>
+    <li><strong>网络</strong>：自签 CA + 证书固定，包内只信一张 CA；换证书即握手失败。</li>
+    <li><strong>身份</strong>：Ed25519 双 token，公钥可独立验签；改密全设备下线；被踢不自动重登。</li>
+    <li><strong>发布</strong>：SDK 自带证书完成签名与验签，篡改反证失败。</li>
+  </ul>
+
+  <h2 id="next">接下来六块（L3 收尾 → L4）</h2>
+  <table>
+    <tr><th>#</th><th>块</th><th>产物</th><th>判据</th></tr>
+    <tr><td>1</td><td>RDB 与迁移</td><td>进度从 JSON 搬进关系库，带版本迁移脚本</td><td>旧数据升级后不丢；事务回滚可测</td></tr>
+    <tr><td>2</td><td>权限 / 通知 / 后台任务</td><td>打卡提醒 + 长任务不被打断</td><td>拒绝权限有降级路径；后台任务有超时处理</td></tr>
+    <tr><td>3</td><td>HAR 多模块</td><td>把 <code>common</code> 抽成 HAR，主包只留页面</td><td>主包体积下降；HAR 版本被记录</td></tr>
+    <tr><td>4</td><td>测试与性能</td><td><code>ohosTest</code> 单测 + 一次 Profiler 采样</td><td>测试能跑绿；能指出一处卡顿的成因</td></tr>
+    <tr><td>5</td><td>卡片进阶</td><td>动态卡片 + 定时刷新</td><td>刷新节流生效；离线有兜底数据</td></tr>
+    <tr><td>6</td><td>AGC 真跑</td><td>换 <code>agconnect-services.json</code> 后三条链路照旧</td><td>只改地址与凭据，界面行为不变</td></tr>
+  </table>
+
+  <h2 id="out">不纳入本蓝图</h2>
+  <p>上架后的运营与推广、车机与 PC 形态的专有适配、自研硬件驱动。这些不是"学不会"，是<strong>与本项目目标（把常用链路自己跑通）无关</strong>，列出来是为了不被它们拖散。</p>
+
+  <p class="note">这份蓝图是判据表，不是章节表：层可以跳，产物不能缺。哪一层的产物没落地，那一层就还在"读过"的状态。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
