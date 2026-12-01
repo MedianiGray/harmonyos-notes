@@ -219,6 +219,30 @@ const server = createServer(async (req, res) => {
     return send(res, 200, { ok: true, user: who.uid, tokenVersion: db.accounts[who.uid].tokenVersion })
   }
 
+  // —— 改密：验旧密 → 换盐重哈希 → 版本号 +1 且删全部会话（所有设备强制重登）
+  if (path === '/auth/password' && req.method === 'POST') {
+    const db = DB
+    const who = checkAccess(db, bearer(req))
+    if (!who) return send(res, 401, { error: 'unauthorized' })
+    const body = await readJson(req)
+    const acc = db.accounts[who.uid]
+    if (!equalPw(acc.hash, hashPw(String(body.oldPassword || ''), acc.salt))) {
+      return send(res, 401, { error: 'bad_credentials' })
+    }
+    const next = String(body.newPassword || '')
+    if (next.length < 8) return send(res, 400, { error: 'weak_password' })
+    const salt = crypto.randomBytes(16).toString('base64url')
+    acc.salt = salt
+    acc.hash = hashPw(next, salt)
+    acc.tokenVersion += 1
+    let cleared = 0
+    for (const [sid, sess] of Object.entries(db.sessions)) {
+      if (sess.user === who.uid) { delete db.sessions[sid]; cleared += 1 }
+    }
+    save(db)
+    return send(res, 200, { ok: true, tokenVersion: acc.tokenVersion, sessionsCleared: cleared })
+  }
+
   // —— 踢指定设备：只能踢自己的会话，踢当前会话等于登出自己
   if (path === '/auth/sessions/revoke' && req.method === 'POST') {
     const db = DB

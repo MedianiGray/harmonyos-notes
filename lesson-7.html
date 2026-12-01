@@ -301,7 +301,32 @@ java -jar hap-sign-tool.jar verify-app   -inFile signed.hap -outCertChain v.cer 
     <tr><td>过期会话清理后</td><td>会话数从 8 降到 1</td></tr>
   </table>
   <p>ArkTS 又拦下一个真错：<code>NavDestination</code> 上没有 <code>titleMode</code>（那是 <code>Navigation</code> 的属性），改 <code>hideTitleBar(false)</code> 才编过。</p>
-  <p class="note">边界：踢下线是"删服务端会话"，客户端本地还留着 refresh 字符串，下次调用会拿到 401 并自动重登——要彻底清干净得在客户端加"被吊销后清空本地凭据并不自动重登"的开关，这条没做。</p>
+  <p class="note">边界：踢下线只是删服务端会话。客户端侧"被吊销即清凭据、不自动重登"的开关在下一节补上（见「包里不再有密码」）。</p>
+
+  <h3 id="nopw">包里不再有密码：账号页三态与"被吊销不重登"</h3>
+  <p>前面留了两个已知缺口：包体里写死 <code>qzy/harmony2026</code>；被踢下线后客户端还会偷偷自动重登。这两个都得在客户端修，服务端只补一个端点。</p>
+  <ul>
+    <li><strong>服务端</strong>：新增 <code>POST /auth/password {oldPassword,newPassword}</code>。验旧密 → 换新盐重哈希 → <code>tokenVersion+1</code> → 删该 uid 全部会话。旧密码错返 <code>401 bad_credentials</code>，新密码短于 8 位返 <code>400 weak_password</code>。</li>
+    <li><strong>客户端去掉常量</strong>：删掉 <code>ACCOUNT</code> / <code>PASSWORD</code>，凭据改为 <code>login(user,password)</code> 传入；<code>isLoggedIn()</code>、<code>loggedUser()</code>、<code>isRevoked()</code> 三个状态查询给界面用。</li>
+    <li><strong>吊销语义改成硬停止</strong>：<code>refreshPair()</code> 拿到非 200 就地 <code>clearAuth()</code> 并置 <code>revoked=true</code>；<code>ensureAccess()</code> 与 <code>call()</code> 开头先看 <code>revoked</code> 直接抛"会话已被吊销，请重新登录"。<strong>401 只重试一次 refresh，失败不再降级到 login。</strong>旧代码那句 <code>await login(ACCOUNT, PASSWORD)</code> 就是"踢了又自己爬回来"的根源。</li>
+    <li><strong>账号页</strong> <code>LoginPage</code>：登录 / 注册 / 改密三态同页。登录成功 <code>stack.pop()</code> 回首页；注册要邀请码，成功不自动登录（少一条自动流程就少一个坑）；改密成功提示"所有设备已下线"。已登录时顶部显示当前账号与「登出本机」。</li>
+    <li><strong>首页接入</strong>：工具栏第一个按钮显示 <code>loggedUser()</code> 或「账号」；未登录点「云端同步」会直接引导去账号页，不再用隐藏常量硬登。</li>
+  </ul>
+  <p>为了证明"不自动重登"不是嘴上说说，写了一个与 <code>CloudClient.ets</code> 状态机同构的 Node 模拟器 <code>cloud/ops/client-policy-test.mjs</code>，直接打真服务端，并统计 <code>/auth/token</code> 的调用次数：</p>
+  <table>
+    <tr><th>断言</th><th>结果</th></tr>
+    <tr><td>邀请码注册新账号（每轮随机用户名）</td><td><code>201</code></td></tr>
+    <tr><td>两台设备登录</td><td>会话 2 条</td></tr>
+    <tr><td>phone 踢掉 tablet，tablet 再调业务</td><td>抛「会话已被吊销，请重新登录」</td></tr>
+    <tr><td>被踢后 <code>/auth/token</code> 调用数</td><td><strong>不变</strong>（0 次自动重登）</td></tr>
+    <tr><td>phone 是否被牵连</td><td><code>/db/progress</code> 仍 <code>200</code></td></tr>
+    <tr><td>改密 <code>sessionsCleared</code></td><td><code>200</code>，清掉 1 条以上</td></tr>
+    <tr><td>改密后原 access / 原 refresh</td><td>抛错，且同样 0 次自动重登</td></tr>
+    <tr><td>新密码登录 / 旧密码登录</td><td><code>200</code> / <code>401</code></td></tr>
+  </table>
+  <p>改密接口的服务端直测也单跑了一遍：旧密错 <code>401</code>、正确改密 <code>200 {"tokenVersion":1,"sessionsCleared":2}</code>、旧 access 与旧 refresh 都 <code>401</code>、旧密码登录 <code>401</code>、新密码 <code>200</code>。</p>
+  <p>双通道校验：<code>BUILD SUCCESSFUL</code>（HAP <code>3,537,754</code> 字节），<code>arkts-verify</code> 把 <code>LoginPage.ets</code> 加进 place 列表后 <code>error=0 warning=0</code>。</p>
+  <p class="note">还剩的边界：登录态只在内存里，退出应用就得重登（没做"记住登录"，因为把 refresh 落盘等于把长期凭据写在设备上）；没有验证码/找回密码；账号库仍是本地文件。</p>
 
   <h2 id="switch">七、换真 AGC 到底要改几行</h2>
   <p>业务层不动，只换 <code>call()</code> 的实现：</p>
@@ -318,11 +343,11 @@ java -jar hap-sign-tool.jar verify-app   -inFile signed.hap -outCertChain v.cer 
 
   <h2 id="limit">八、边界（这段别跳过）</h2>
   <ul>
-    <li>账号库是本地库，不是真身份源：注册门槛是邀请码，管理员发码；改密后应主动 revoke-all，这一步还没接进界面。</li>
+    <li>账号库是本地库，不是真身份源：注册门槛是邀请码，管理员发码；改密已接进账号页，改密即全设备下线。</li>
     <li>私钥在服务器本地 <code>keys/</code> 明文 PEM（权限 600），没有 HSM / KMS；单进程内存验签，重启后旧 token 仍有效（密钥落盘），但换密钥等于全员下线。</li>
     <li>TLS 只到"链路加密 + 证书固定"：没有 OCSP / 吊销列表，CA 私钥就在服务器本地（<code>tls/ca.key</code>，权限 600），它泄漏等于全体中间人可伪造。</li>
     <li>http 8787 端口仍开着，只作本地调试；真机部署应只留 8443。</li>
-    <li>演示把账号密码写成客户端常量，只为省掉登录页；真实项目必须由登录页输入，包体里不该有密码。</li>
+    <li>包体里已经没有账号密码，凭据由 <code>LoginPage</code> 输入、只存内存；但仍没有验证码、找回密码、多因素。</li>
     <li><code>AUTH_SECRET</code> 默认值是写死的 <code>demo-secret-change-me</code>，上线必须用环境变量换掉，且不能进仓库。</li>
     <li>没有 HTTPS，明文传输；只在局域网或调试期用。</li>
     <li>JSON 文件单机写，多人并发会丢更新；要并发就上 SQLite 事务或真数据库。</li>

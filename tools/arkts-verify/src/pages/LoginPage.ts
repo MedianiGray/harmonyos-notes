@@ -1,0 +1,195 @@
+import { login, register, logout, changePassword, isLoggedIn, loggedUser, isRevoked } from '../common/CloudClient';
+
+// 账号页：登录 / 注册 / 改密三态合一。包体里不再有任何硬编码密码
+
+export class LoginPage {
+  constructor(..._args: any[]) {}
+  // ArkTS 组件基类自带的上下文入口，普通 class 里补一个同名桩
+  getUIContext(): any { return null }
+  stack: NavPathStack = new NavPathStack();
+  mode: string = 'login';
+  user: string = '';
+  password: string = '';
+  invite: string = '';
+  tip: string = '';
+  busy: boolean = false;
+  who: string = '';
+  logged: boolean = false;
+
+  aboutToAppear(): void {
+    this.who = loggedUser();
+    this.logged = isLoggedIn();
+    if (isRevoked()) {
+      this.tip = '会话已被吊销（被踢下线或改了密码），请重新登录';
+    }
+  }
+
+  async submit(): Promise<void> {
+    this.busy = true;
+    this.tip = '';
+    try {
+      if (this.mode === 'register') {
+        await register(this.user, this.password, this.invite);
+        this.tip = '注册成功，用同一组账号密码登录';
+        this.mode = 'login';
+      } else if (this.mode === 'change') {
+        await changePassword(this.password, this.invite);
+        this.tip = '密码已改，所有设备已下线，请重新登录';
+        this.mode = 'login';
+      } else {
+        await login(this.user, this.password);
+        this.logged = true;
+        this.who = loggedUser();
+        this.tip = '登录成功';
+        this.stack.pop();
+      }
+    } catch (e) {
+      this.tip = (e as Error).message;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async doLogout(): Promise<void> {
+    await logout();
+    this.logged = false;
+    this.who = '';
+    this.tip = '已登出本机';
+  }
+
+  
+  ModeChip(label: string, value: string) {
+    Text(label)
+      .fontSize(12)
+      .fontColor(this.mode === value ? '#FFFFFF' : '#2A6399')
+      .backgroundColor(this.mode === value ? '#2A6399' : '#FFFFFF')
+      .borderRadius(14)
+      .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+      .onClick(() => {
+        this.mode = value;
+        this.tip = '';
+      })
+  }
+
+  build() {
+    __ui(NavDestination(), (() => {
+      __ui(Column({ space: 14 }), (() => {
+        __ui(Row({ space: 8 }), (() => {
+          this.ModeChip('登录', 'login')
+          this.ModeChip('注册', 'register')
+          this.ModeChip('改密', 'change')
+        }))
+        .width('100%')
+
+        if (this.logged) {
+          __ui(Column({ space: 8 }), (() => {
+            Text('当前登录：' + this.who)
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .width('100%')
+            Text('凭据只存在本次运行的内存里，退出应用即失效')
+              .fontSize(12)
+              .fontColor('#6B7280')
+              .width('100%')
+            Button('登出本机')
+              .height(32)
+              .fontSize(12)
+              .backgroundColor('#FDECEC')
+              .fontColor('#B42318')
+              .onClick(() => {
+                this.doLogout();
+              })
+          }))
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .padding(12)
+          .backgroundColor('#FFFFFF')
+          .borderRadius(10)
+        }
+
+        if (this.mode !== 'change') {
+          TextInput({ placeholder: '账号（3-24 位字母数字）', text: this.user })
+            .height(44)
+            .fontSize(14)
+            .backgroundColor('#FFFFFF')
+            .borderRadius(8)
+            .onChange((v: string) => {
+              this.user = v;
+            })
+        }
+
+        TextInput({ placeholder: this.mode === 'change' ? '旧密码' : '密码（至少 8 位）', text: this.password })
+          .type(InputType.Password)
+          .height(44)
+          .fontSize(14)
+          .backgroundColor('#FFFFFF')
+          .borderRadius(8)
+          .onChange((v: string) => {
+            this.password = v;
+          })
+
+        if (this.mode === 'register') {
+          TextInput({ placeholder: '邀请码', text: this.invite })
+            .height(44)
+            .fontSize(14)
+            .backgroundColor('#FFFFFF')
+            .borderRadius(8)
+            .onChange((v: string) => {
+              this.invite = v;
+            })
+          Text('注册需要管理员发的邀请码，没有码就没有账号')
+            .fontSize(11)
+            .fontColor('#6B7280')
+            .width('100%')
+        }
+
+        if (this.mode === 'change') {
+          TextInput({ placeholder: '新密码（至少 8 位）', text: this.invite })
+            .type(InputType.Password)
+            .height(44)
+            .fontSize(14)
+            .backgroundColor('#FFFFFF')
+            .borderRadius(8)
+            .onChange((v: string) => {
+              this.invite = v;
+            })
+          Text('改密成功后所有设备的 token 立即作废（版本号 +1）')
+            .fontSize(11)
+            .fontColor('#6B7280')
+            .width('100%')
+        }
+
+        if (this.tip !== '') {
+          Text(this.tip)
+            .fontSize(12)
+            .fontColor('#B45309')
+            .width('100%')
+        }
+
+        Button(this.busy ? '处理中…' : (this.mode === 'register' ? '注册' : (this.mode === 'change' ? '确认改密' : '登录')))
+          .width('100%')
+          .height(42)
+          .fontSize(14)
+          .backgroundColor('#2A6399')
+          .enabled(!this.busy)
+          .onClick(() => {
+            this.submit();
+          })
+
+        Text('服务端地址已固定在包内，证书只信本地 CA')
+          .fontSize(11)
+          .fontColor('#9CA3AF')
+          .width('100%')
+      }))
+      .width('100%')
+      .height('100%')
+      .padding(16)
+      .alignItems(HorizontalAlign.Start)
+    }))
+    .title('账号')
+    .hideTitleBar(false)
+    .backgroundColor('#F4F3EE')
+    .width('100%')
+    .height('100%')
+  }
+}

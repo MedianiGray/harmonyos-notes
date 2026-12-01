@@ -64,20 +64,31 @@ const BASE: string = 'https://10.0.2.2:8443';
 
 // 固定的本地 CA（公钥证书，不是秘密）。caData 直接吃 PEM，不需要往 rawfile 塞证书再找路径
 const CA_PEM: string = '-----BEGIN CERTIFICATE-----\nMIIDdzCCAl+gAwIBAgIUTkg7hYwBDWxe0V5KQifTSiHWkgkwDQYJKoZIhvcNAQEL\nBQAwQzEeMBwGA1UEAwwVSGFybW9ueUxlYXJuIExvY2FsIENBMRQwEgYDVQQKDAtN\nZWRpYW5pZ3JheTELMAkGA1UEBhMCQ04wHhcNMjYxMjAxMDEzNTMwWhcNMzYxMTI4\nMDEzNTMwWjBDMR4wHAYDVQQDDBVIYXJtb255TGVhcm4gTG9jYWwgQ0ExFDASBgNV\nBAoMC01lZGlhbmlncmF5MQswCQYDVQQGEwJDTjCCASIwDQYJKoZIhvcNAQEBBQAD\nggEPADCCAQoCggEBAK08V2EtMeWm53Cm/PTZPV1UAlNlcDzFnwxGooj11Z8El8uZ\nP8OH3r0jOKkdNsNf8LVXYC0sl8DHP0o3L3eFyOcSsXG4LKm/p+icZwp1vO6snJzx\nbDR35LLRmEoTFPvY41fLr9AYTrjACpFmUq3ZMuvjY24a4rTRdf+fbd9ebTVDTN3F\n7SAnNEXOhIG5M1/eykS2OmmfPVEWxooZ100zsQDQlcer/ctlZaSQhBv0Oc3sT3v7\nETHQBob7/Ef4ovlV7XnkNxH2kC6BYwwWBV80lgWyJTlzLuIZg0Pl5UieLbmGrytz\npjb7jLcmY9sUmSUj3ozaRirC5iWS+vlUGD2cQ98CAwEAAaNjMGEwHQYDVR0OBBYE\nFNqGtL5uMsDZsMPGVNonblk7lBFVMB8GA1UdIwQYMBaAFNqGtL5uMsDZsMPGVNon\nblk7lBFVMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMA0GCSqGSIb3\nDQEBCwUAA4IBAQBj7bW3JgYO8TPsBySdlgD8U8c8jRCEwaNWQcb0Pe6yhjDvappA\nW+X/QiM/y8+/Y9BXg23uM9HyCT/FmllRtSzaGaqnic6RFy00QWzKkxLoQgj2/uVf\nlZyY8CQZIDCUSeLWm+AHg2o0tZLM12PcBuBRTE9GncivvT8y9KAsGQK6Mrzgi1W/\nLxytkwV+nstqG3RI8VgVp14L5lEoEiXNpw0cHCnYrRJ0kCnjUs3zsrITksYZUCr2\npy8QOgqu//5sgxXT/WgdHz/qwQL2I3EVYLgCTtem4eae8JVuHSsuxOA/meQyTVR+\nSYNgsL07eaEvFA3vkscLliNV5hdCSms8eaA3\n-----END CERTIFICATE-----';
-// 账号密码只用于换 token。演示期写常量，真实项目由登录页输入或走统一认证，不进包
-const ACCOUNT: string = 'qzy';
-const PASSWORD: string = 'harmony2026';
-const DEVICE: string = 'harmony-phone';
+// 凭据只存在内存，包体里没有任何账号密码——登录由 LoginPage 输入
+const DEVICE: string = 'harmony-app';
 
-// token 全放模块级内存：不落盘、不进包，进程结束即失效
 let access: string = '';
 let refresh: string = '';
-let authUser: string = '';
+let currentUser: string = '';
 let accessExp: number = 0;
+// 被吊销（被踢、改密、全设备下线）后不再自动重登，必须用户重新输密码
+let revoked: boolean = false;
 
 interface HttpResult {
   code: number;
   text: string;
+}
+
+export function isLoggedIn(): boolean {
+  return access !== '' || refresh !== '';
+}
+
+export function loggedUser(): string {
+  return currentUser;
+}
+
+export function isRevoked(): boolean {
+  return revoked;
 }
 
 // createHttp 也会抛：放进 try 且必须配 catch，只写 finally 时类型检查器会报 TS28040
@@ -110,7 +121,22 @@ async function request(path: string, payload: string, bearer: string): Promise<H
   }
 }
 
-async function login(user: string, password: string): Promise<void> {
+function applyPair(pair: TokenPair): void {
+  access = pair.accessToken;
+  refresh = pair.refreshToken;
+  currentUser = pair.user;
+  accessExp = pair.expiresAt;
+  revoked = false;
+}
+
+function clearAuth(): void {
+  access = '';
+  refresh = '';
+  currentUser = '';
+  accessExp = 0;
+}
+
+export async function login(user: string, password: string): Promise<void> {
   const r: HttpResult = await request('/auth/token',
     '{"user":"' + user + '","password":"' + password + '","device":"' + DEVICE + '"}', '');
   if (r.code === http.ResponseCode.UNAUTHORIZED) {
@@ -125,22 +151,64 @@ async function login(user: string, password: string): Promise<void> {
   applyPair(JSON.parse(r.text) as TokenPair);
 }
 
-function applyPair(pair: TokenPair): void {
-  access = pair.accessToken;
-  refresh = pair.refreshToken;
-  authUser = pair.user;
-  accessExp = pair.expiresAt;
+// 注册要邀请码；成功后不自动登录，由用户再登一次（少一条自动流程，少一个坑）
+export async function register(user: string, password: string, invite: string): Promise<void> {
+  const r: HttpResult = await request('/auth/register',
+    '{"user":"' + user + '","password":"' + password + '","invite":"' + invite + '"}', '');
+  if (r.code === 403) {
+    throw new Error('邀请码不对');
+  }
+  if (r.code === 409) {
+    throw new Error('这个账号已存在');
+  }
+  if (r.code === 400) {
+    throw new Error('账号或密码不合规（密码至少 8 位）');
+  }
+  if (r.code !== 201 && r.code !== http.ResponseCode.OK) {
+    throw new Error('注册失败：' + r.code);
+  }
+}
+
+// 主动登出：删服务端会话，再清本地
+export async function logout(): Promise<void> {
+  if (refresh !== '') {
+    try {
+      await request('/auth/logout', '{"refresh":"' + refresh + '"}', '');
+    } catch (e) {
+      // 网络失败也要清本地，避免"看着已登出其实还连着"
+    }
+  }
+  clearAuth();
+}
+
+// 改密：服务端会把所有会话清空，本地随之失效
+export async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
+  const bearer: string = await ensureAccess();
+  const r: HttpResult = await request('/auth/password',
+    '{"oldPassword":"' + oldPassword + '","newPassword":"' + newPassword + '"}', bearer);
+  if (r.code === 401) {
+    throw new Error('旧密码不对');
+  }
+  if (r.code === 400) {
+    throw new Error('新密码至少 8 位');
+  }
+  if (r.code !== http.ResponseCode.OK) {
+    throw new Error('改密失败：' + r.code);
+  }
+  clearAuth();
+  revoked = true;
 }
 
 // 用 refresh 换新的一对。服务端会轮换 jti，旧的 refresh 立刻作废
 async function refreshPair(): Promise<void> {
   if (refresh === '') {
-    throw new Error('没有 refresh，需重新登录');
+    throw new Error('未登录');
   }
   const r: HttpResult = await request('/auth/refresh', '{"refresh":"' + refresh + '"}', '');
   if (r.code !== http.ResponseCode.OK) {
-    refresh = '';
-    access = '';
+    // 这一支就是"被吊销"：不自动重登，把状态亮出来让用户重新登录
+    clearAuth();
+    revoked = true;
     throw new Error('会话已被吊销，请重新登录');
   }
   applyPair(JSON.parse(r.text) as TokenPair);
@@ -148,19 +216,17 @@ async function refreshPair(): Promise<void> {
 
 // 提前 60 秒续签：避免请求在路上刚好过期
 async function ensureAccess(): Promise<string> {
+  if (revoked) {
+    throw new Error('会话已被吊销，请重新登录');
+  }
   const now: number = Date.now();
-  if (access !== '' && authUser === ACCOUNT && accessExp - 60000 > now) {
+  if (access !== '' && accessExp - 60000 > now) {
     return access;
   }
-  if (refresh !== '') {
-    try {
-      await refreshPair();
-      return access;
-    } catch (e) {
-      // refresh 也废了，落到重新登录
-    }
+  if (refresh === '') {
+    throw new Error('未登录');
   }
-  await login(ACCOUNT, PASSWORD);
+  await refreshPair();
   return access;
 }
 
@@ -170,16 +236,11 @@ async function call(path: string, body: string, retried: boolean): Promise<strin
   const text: string = r.text;
   if (r.code === http.ResponseCode.UNAUTHORIZED) {
     if (retried) {
-      access = '';
-      throw new Error('鉴权失败：' + text);
+      clearAuth();
+      throw new Error('鉴权失败，请重新登录');
     }
-    // 401 只重试一次：先试 refresh，refresh 不行再登录，绝不死循环
-    try {
-      await refreshPair();
-    } catch (e) {
-      access = '';
-      await login(ACCOUNT, PASSWORD);
-    }
+    // 只重试一次：refresh 失败即"被吊销"，不再偷偷重登
+    await refreshPair();
     return await call(path, body, true);
   }
   if (r.code !== http.ResponseCode.OK) {
@@ -220,5 +281,10 @@ export async function cloudRevokeSession(sid: string): Promise<boolean> {
   const payload: string = '{"sid":"' + sid + '"}';
   const text: string = await call('/auth/sessions/revoke', payload, false);
   const r: RevokeResp = JSON.parse(text) as RevokeResp;
+  // 踢的是自己：本地凭据一起清掉，并进入"被吊销"状态，不再自动重登
+  if (r.self) {
+    clearAuth();
+    revoked = true;
+  }
   return r.ok;
 }

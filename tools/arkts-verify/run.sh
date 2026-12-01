@@ -31,6 +31,7 @@ place RemoteLessons common/RemoteLessons
 place Progress common/Progress
 place CloudClient common/CloudClient
 place SessionsPage pages/SessionsPage
+place LoginPage pages/LoginPage
 place AgcCloud common/AgcCloud
 place Index pages/Index
 place DetailPage pages/DetailPage
