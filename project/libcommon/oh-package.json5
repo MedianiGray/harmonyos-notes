@@ -1,0 +1,10 @@
+{
+  "name": "libcommon",
+  "version": "1.0.0",
+  "description": "学习打卡公共层：存储、云端、提醒、数据模型",
+  "main": "Index.ets",
+  "dependencies": {
+    "@hw-agconnect/cloud": "1.0.2",
+    "@hw-agconnect/hmcore": "1.0.6"
+  }
+}

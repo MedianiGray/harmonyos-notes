@@ -1,4 +1,4 @@
-import { cloudSessions, cloudRevokeSession, SessionInfo } from '../common/CloudClient';
+import { cloudSessions, cloudRevokeSession, SessionInfo } from 'libcommon';
 
 // 登录设备页：列出所有会话，标出本机，可逐个踢掉。踢自己等于登出
 @Component

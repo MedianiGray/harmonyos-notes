@@ -1,0 +1,7 @@
+{
+  "module": {
+    "name": "libcommon",
+    "type": "har",
+    "deviceTypes": ["default", "tablet"]
+  }
+}

@@ -1,15 +1,15 @@
 import { common } from '@kit.AbilityKit';
-import { StudyItem } from '../model/StudyItem';
-import { Store } from '../common/Store';
-import { fetchLessons, RemoteLesson } from '../common/RemoteLessons';
-import { cloudLessons, cloudProgress, CloudLesson } from '../common/CloudClient';
-import { initAgc, agcLessons, agcProgress } from '../common/AgcCloud';
+import { StudyItem } from 'libcommon';
+import { Store } from 'libcommon';
+import { fetchLessons, RemoteLesson } from 'libcommon';
+import { cloudLessons, cloudProgress, CloudLesson } from 'libcommon';
+import { initAgc, agcLessons, agcProgress } from 'libcommon';
 import { DetailPage } from './DetailPage';
 import { StatsPage } from './StatsPage';
 import { SessionsPage } from './SessionsPage';
 import { LoginPage } from './LoginPage';
 import { ReminderPage } from './ReminderPage';
-import { isLoggedIn, loggedUser, isRevoked } from '../common/CloudClient';
+import { isLoggedIn, loggedUser, isRevoked } from 'libcommon';
 
 
 

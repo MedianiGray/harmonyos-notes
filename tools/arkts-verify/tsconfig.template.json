@@ -13,7 +13,8 @@
       "@ohos/*": ["__SDK__/api/@ohos.*"],
       "@ohos.*": ["__SDK__/api/@ohos.*"],
       "@kit.*": ["__SDK__/kits/@kit.*"],
-      "@systemapi/*": ["__SDK__/api/@systemapi.*"]
+      "@systemapi/*": ["__SDK__/api/@systemapi.*"],
+      "libcommon": ["src/libcommon.ts"]
     }
   },
   "include": ["src/**/*.ts", "shims/**/*.d.ts", "__SDK__/component/**/*.d.ts"]

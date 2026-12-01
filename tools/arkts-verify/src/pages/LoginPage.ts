@@ -1,4 +1,4 @@
-import { login, register, logout, changePassword, isLoggedIn, loggedUser, isRevoked } from '../common/CloudClient';
+import { login, register, logout, changePassword, isLoggedIn, loggedUser, isRevoked } from 'libcommon';
 
 // 账号页：登录 / 注册 / 改密三态合一。包体里不再有任何硬编码密码
 

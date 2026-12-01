@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>10 · 抽 HAR：主包没变小，但边界清楚了 | 鸿蒙学习记录</title>
+<meta name="description" content="把公共层抽成 HAR 多模块：build-profile 的 apiType 只认 stageMode、必须先 ohpm install、桶文件 export *。实测主包反而大 2 KB。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html" aria-current="page">10 HAR</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>抽 HAR：主包没变小，但边界清楚了</h1>
+  <p class="lead">蓝图里这一块的判据原本写的是"主包体积下降"。<strong>实测没有下降，反而多了 2 KB。</strong>原因很简单：代码还全在被引用，抽成模块只是换了个目录，编译器一样打包进去。真正拿到的是另外三样东西。</p>
+
+  <div class="meta">
+    <span class="chip ok">HAR 14,920 字节</span>
+    <span class="chip warn">主包 +2,149 字节</span>
+    <span class="chip ok">BUILD SUCCESSFUL · 3,598,454</span>
+  </div>
+
+  <h2 id="why">一、抽模块的真实收益</h2>
+  <table>
+    <tr><th>期待</th><th>实际</th></tr>
+    <tr><td>主包变小</td><td>没变小，反而 +2,149 字节（+0.06%）</td></tr>
+    <tr><td>边界清楚</td><td>页面只能看到桶文件导出的名字，内部路径不再外泄</td></tr>
+    <tr><td>版本可记录</td><td>HAR 内部带 <code>version 1.0.0</code>，换版本有据可查</td></tr>
+    <tr><td>复用零拷贝</td><td>第二个应用直接用 <code>file:../libcommon</code>，不用搬代码</td></tr>
+  </table>
+  <p>结论要先摆正：<strong>HAR 是"复用单元"，不是"瘦身工具"</strong>。想瘦身得靠按需加载、资源裁剪、HSP 动态共享，那是另一条路。</p>
+
+  <h2 id="files">二、一个 HAR 要五个文件</h2>
+  <table>
+    <tr><th>文件</th><th>作用</th><th>写错会怎样</th></tr>
+    <tr><td><code>oh-package.json5</code></td><td><code>name</code> / <code>version</code> / <code>main: Index.ets</code></td><td>名字和依赖里写的不一致，就找不到模块</td></tr>
+    <tr><td><code>build-profile.json5</code></td><td><code>apiType</code> + <code>targets</code></td><td>写 <code>"har"</code> 直接 schema 报错</td></tr>
+    <tr><td><code>hvigorfile.ts</code></td><td><code>export { harTasks }</code></td><td>用 entry 的 <code>hapTasks</code> 会按 HAP 打</td></tr>
+    <tr><td><code>src/main/module.json5</code></td><td><code>"type": "har"</code></td><td>缺了不认作库模块</td></tr>
+    <tr><td><code>Index.ets</code></td><td>桶文件，唯一出口</td><td>页面直接引内部文件，抽了等于没抽</td></tr>
+  </table>
+  <p>这一版 hvigor 最坑的一条：<code>build-profile.json5</code> 的 <code>apiType</code> <strong>只接受 <code>faMode</code> / <code>stageMode</code></strong>。按文档直觉写 <code>"apiType": "har"</code>，报的是 <code>00303038 Schema validate failed</code>，错误详情里才写着 <code>allowedValues: ['faMode', 'stageMode']</code>。是不是 HAR 由 <code>module.json5</code> 的 <code>type</code> 和 <code>harTasks</code> 决定，跟 <code>apiType</code> 无关。</p>
+
+  <h2 id="install">三、加依赖之后必须先 install</h2>
+  <p>只在 <code>entry/oh-package.json5</code> 里写一条依赖是不够的，还要建链接：</p>
+  <pre><code>// entry/oh-package.json5
+"dependencies": { "libcommon": "file:../libcommon" }
+
+// 然后
+ohpm install --all      # 生成 entry/oh_modules/libcommon 的链接</code></pre>
+  <p>不跑这一步，报的是一串 <code>Cannot find module 'libcommon'</code>——看起来像桶文件写错了，其实是链接没建。这条错误特别容易带偏方向。</p>
+
+  <h2 id="barrel">四、桶文件：<code>export *</code> 在这里是合法的</h2>
+  <pre><code>export * from './src/main/ets/common/Store';
+export * from './src/main/ets/model/StudyItem';
+export * from './src/main/ets/common/Progress';
+export * from './src/main/ets/common/RemoteLessons';
+export * from './src/main/ets/common/CloudClient';
+export * from './src/main/ets/common/AgcCloud';
+export * from './src/main/ets/common/Reminder';</code></pre>
+  <p>第一版我按"ArkTS 禁通配导出"的印象，逐个点名导出，结果漏了 <code>SessionInfo</code>、<code>CloudLesson</code>、<code>agcProgress</code> 等六个名字，编译连报六条 <code>no exported member</code>。<code>export *</code> 在 HAR 的 <code>Index.ets</code> 里能用，直接把整个文件转出去更稳——公共层的导出面本来就该宽。</p>
+
+  <h2 id="verify">五、代价：类型检查通道也要跟着改</h2>
+  <p>页面的 import 从 <code>'../common/Store'</code> 变成 <code>'libcommon'</code>，第二通道（<code>tsc</code> + 官方声明）立刻找不到模块。加一条路径映射，再造一个同名桶：</p>
+  <ul>
+    <li><code>tsconfig</code> 的 <code>paths</code> 加 <code>"libcommon": ["src/libcommon.ts"]</code>；</li>
+    <li><code>run.sh</code> 在把 <code>.ets</code> 降级成 <code>.ts</code> <strong>之后</strong>生成桶文件。</li>
+  </ul>
+  <p class="note">第一次把生成语句放在了 <code>rm -rf src</code> 之前，结果被自己删掉，报的还是 <code>Cannot find module</code>。这类"脚本顺序"错误，症状和配置错误一模一样，只能靠读脚本判定。</p>
+
+  <h2 id="numbers">六、数字</h2>
+  <table>
+    <tr><th>指标</th><th>抽之前</th><th>抽之后</th></tr>
+    <tr><td>entry 模块源码</td><td>7 个页面 + 6 个 common + model</td><td>7 个页面</td></tr>
+    <tr><td>HAP（未签名）</td><td>3,596,305</td><td>3,598,454（+2,149）</td></tr>
+    <tr><td>HAP（已签名）</td><td>3,668,536</td><td>3,667,332（−1,204，压缩差异）</td></tr>
+    <tr><td>HAR</td><td>—</td><td>14,920 字节，tgz 包内 <code>version 1.0.0</code></td></tr>
+    <tr><td>类型检查</td><td>error=0 warning=0</td><td>error=0 warning=0</td></tr>
+  </table>
+
+  <h2 id="limit">七、边界</h2>
+  <ul>
+    <li>只做了 HAR（静态共享），没做 HSP（动态共享）：HSP 才会真正按需加载、才可能减包。</li>
+    <li>只有一个 product，没有验证多 product 下 HAR 的差异化配置。</li>
+    <li>版本号虽然写进 HAR，但没有演练 1.0.0 → 1.1.0 的升级与回退。</li>
+    <li>HAR 里带了 AGC 依赖，等于把云 SDK 的成本转嫁给所有使用者；真实项目应把它拆到独立的 adapt 模块。</li>
+  </ul>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

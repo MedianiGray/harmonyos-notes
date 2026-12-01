@@ -42,6 +42,17 @@ place StatsPage pages/StatsPage
 place EntryFormAbility entryformability/EntryFormAbility
 place WidgetCard widget/pages/WidgetCard
 
+# HAR 出口等价：页面的 import 来自 'libcommon'，这里造一个同名的桶文件指向降级后的 .ts
+{
+  printf "export * from './common/Store';\n"
+  printf "export * from './model/StudyItem';\n"
+  printf "export * from './common/Progress';\n"
+  printf "export * from './common/RemoteLessons';\n"
+  printf "export * from './common/CloudClient';\n"
+  printf "export * from './common/AgcCloud';\n"
+  printf "export * from './common/Reminder';\n"
+} > "$HERE/src/libcommon.ts"
+
 # 3) 跑检查
 "$(command -v node)" "$TSC" -p "$HERE/tsconfig.json" 2>&1 | tee "$HERE/../tsc-report.txt"
 STATUS=${PIPESTATUS[0]}

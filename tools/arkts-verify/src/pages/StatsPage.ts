@@ -1,5 +1,5 @@
-import { StudyItem } from '../model/StudyItem';
-import { ChapterStat, chapterStats, overallPercent } from '../common/Progress';
+import { StudyItem } from 'libcommon';
+import { ChapterStat, chapterStats, overallPercent } from 'libcommon';
 
 // 统计页：也是 NavDestination，同样不用注册 main_pages.json
 

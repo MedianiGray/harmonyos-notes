@@ -1,5 +1,5 @@
-import { StudyItem } from '../model/StudyItem';
-import { Store } from '../common/Store';
+import { StudyItem } from 'libcommon';
+import { Store } from 'libcommon';
 
 // NavDestination 子页：不是 @Entry 页面，所以不用去 main_pages.json 注册
 
