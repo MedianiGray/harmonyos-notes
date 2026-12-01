@@ -76,16 +76,18 @@ export class DetailPage {
           .width('100%')
 
         __ui(Row({ space: 10 }), (() => {
-          Text('预计 ' + this.item.minutes + ' 分钟')
+          Text($r('app.string.detail_est_minutes', this.item.minutes))
             .fontSize(12)
             .fontColor('#6B7280')
-          Text(this.done ? '已打卡' : '未打卡')
+          Text(this.done ? $r('app.string.detail_done') : $r('app.string.detail_undone'))
             .fontSize(12)
             .fontColor(this.done ? '#52C41A' : '#D48806')
         }))
         .width('100%')
 
-        Button(this.saving ? '保存中…' : (this.done ? '取消打卡' : '标记已打卡'))
+        Button(this.saving
+          ? $r('app.string.detail_saving')
+          : (this.done ? $r('app.string.detail_uncheck') : $r('app.string.detail_check')))
           .width('100%')
           .height(44)
           .backgroundColor('#4A90D9')
@@ -93,7 +95,7 @@ export class DetailPage {
             this.toggle();
           })
 
-        Button('返回上一页')
+        Button($r('app.string.detail_back'))
           .width('100%')
           .height(44)
           .backgroundColor('#EEF3FA')

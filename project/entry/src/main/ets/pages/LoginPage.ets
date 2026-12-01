@@ -55,7 +55,7 @@ export struct LoginPage {
   }
 
   @Builder
-  ModeChip(label: string, value: string) {
+  ModeChip(label: ResourceStr, value: string) {
     Text(label)
       .fontSize(12)
       .fontColor(this.mode === value ? '#FFFFFF' : '#2A6399')
@@ -72,23 +72,23 @@ export struct LoginPage {
     NavDestination() {
       Column({ space: 14 }) {
         Row({ space: 8 }) {
-          this.ModeChip('登录', 'login')
-          this.ModeChip('注册', 'register')
-          this.ModeChip('改密', 'change')
+          this.ModeChip($r('app.string.login_tab_login'), 'login')
+          this.ModeChip($r('app.string.login_tab_register'), 'register')
+          this.ModeChip($r('app.string.login_tab_change'), 'change')
         }
         .width('100%')
 
         if (this.logged) {
           Column({ space: 8 }) {
-            Text('当前登录：' + this.who)
+            Text($r('app.string.login_current_who', this.who))
               .fontSize(14)
               .fontWeight(FontWeight.Medium)
               .width('100%')
-            Text('凭据只存在本次运行的内存里，退出应用即失效')
+            Text($r('app.string.login_memory_only'))
               .fontSize(12)
               .fontColor('#6B7280')
               .width('100%')
-            Button('登出本机')
+            Button($r('app.string.login_logout'))
               .height(32)
               .fontSize(12)
               .backgroundColor('#FDECEC')
@@ -105,7 +105,7 @@ export struct LoginPage {
         }
 
         if (this.mode !== 'change') {
-          TextInput({ placeholder: '账号（3-24 位字母数字）', text: this.user })
+          TextInput({ placeholder: $r('app.string.login_ph_user'), text: this.user })
             .height(44)
             .fontSize(14)
             .backgroundColor('#FFFFFF')
@@ -115,7 +115,7 @@ export struct LoginPage {
             })
         }
 
-        TextInput({ placeholder: this.mode === 'change' ? '旧密码' : '密码（至少 8 位）', text: this.password })
+        TextInput({ placeholder: this.mode === 'change' ? $r('app.string.login_ph_oldpass') : $r('app.string.login_ph_pass'), text: this.password })
           .type(InputType.Password)
           .height(44)
           .fontSize(14)
@@ -126,7 +126,7 @@ export struct LoginPage {
           })
 
         if (this.mode === 'register') {
-          TextInput({ placeholder: '邀请码', text: this.invite })
+          TextInput({ placeholder: $r('app.string.login_ph_invite'), text: this.invite })
             .height(44)
             .fontSize(14)
             .backgroundColor('#FFFFFF')
@@ -134,14 +134,14 @@ export struct LoginPage {
             .onChange((v: string) => {
               this.invite = v;
             })
-          Text('注册需要管理员发的邀请码，没有码就没有账号')
+          Text($r('app.string.login_invite_hint'))
             .fontSize(11)
             .fontColor('#6B7280')
             .width('100%')
         }
 
         if (this.mode === 'change') {
-          TextInput({ placeholder: '新密码（至少 8 位）', text: this.invite })
+          TextInput({ placeholder: $r('app.string.login_ph_newpass'), text: this.invite })
             .type(InputType.Password)
             .height(44)
             .fontSize(14)
@@ -150,7 +150,7 @@ export struct LoginPage {
             .onChange((v: string) => {
               this.invite = v;
             })
-          Text('改密成功后所有设备的 token 立即作废（版本号 +1）')
+          Text($r('app.string.login_change_hint'))
             .fontSize(11)
             .fontColor('#6B7280')
             .width('100%')
@@ -163,7 +163,11 @@ export struct LoginPage {
             .width('100%')
         }
 
-        Button(this.busy ? '处理中…' : (this.mode === 'register' ? '注册' : (this.mode === 'change' ? '确认改密' : '登录')))
+        Button(this.busy
+          ? $r('app.string.login_btn_busy')
+          : (this.mode === 'register'
+            ? $r('app.string.login_btn_register')
+            : (this.mode === 'change' ? $r('app.string.login_btn_change') : $r('app.string.login_btn_login'))))
           .width('100%')
           .height(42)
           .fontSize(14)
@@ -173,7 +177,7 @@ export struct LoginPage {
             this.submit();
           })
 
-        Text('服务端地址已固定在包内，证书只信本地 CA')
+        Text($r('app.string.login_ca_hint'))
           .fontSize(11)
           .fontColor('#9CA3AF')
           .width('100%')
@@ -183,7 +187,7 @@ export struct LoginPage {
       .padding(16)
       .alignItems(HorizontalAlign.Start)
     }
-    .title('账号')
+    .title($r('app.string.login_title'))
     .hideTitleBar(false)
     .backgroundColor('#F4F3EE')
     .width('100%')

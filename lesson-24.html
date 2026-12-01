@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>24 · 文案外置与守门漂移：PASS 也可能是在夸旧代码 | 鸿蒙学习记录</title>
+<meta name="description" content="两页界面文案全量外置到资源表，解包验双语真进包；顺手发现更大的问题——守门工具读的是工程快照，快照早已漂移，所有 PASS 夸的都是旧代码。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html">18 结构守门</a>
+      <a href="lesson-19.html">19 文案外置</a>
+      <a href="lesson-20.html">20 卡片链路</a>
+      <a href="lesson-21.html">21 多设备合并</a>
+      <a href="lesson-22.html">22 故障演练</a>
+      <a href="lesson-23.html">23 弱网兜底</a>
+      <a href="lesson-24.html" aria-current="page">24 守门漂移</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>文案外置与守门漂移：PASS 也可能是在夸旧代码</h1>
+  <p class="lead">这一课本来只想把登录页和详情页的中文挪进资源表，做完顺手核了一件事：<strong>守门脚本到底在读哪份代码</strong>。答案是 <code>verify-src/project/</code>——一份工程快照。而它早就落后于真源。于是第 19 课那次 <code>lint PASS</code>，夸的其实是旧世界。</p>
+
+  <div class="meta">
+    <span class="chip ok">硬编码 152 → 127 处</span>
+    <span class="chip ok">$r 引用 8 → 34 处</span>
+    <span class="chip ok">首跑抓出 2 处快照漂移</span>
+  </div>
+
+  <h2 id="mig">一、先做迁移</h2>
+  <p>选两页动手：登录页（24 处）与详情页（8 处）。规则只有一条——<strong>只迁 UI 参数位，不迁运行时赋值</strong>。<code>Text('账号')</code>、<code>Button('登出本机')</code>、<code>placeholder: '邀请码'</code>、<code>.title('账号')</code> 直接换成 <code>$r('app.string.xxx')</code>；而 <code>this.tip = '登录成功'</code> 这种留在原处，理由在第四节。</p>
+  <p>带变量的也一并处理：<code>Text('当前登录：' + this.who)</code> 改成 <code>$r('app.string.login_current_who', this.who)</code>，资源值是 <code>"当前登录：%s"</code>。格式化交给框架，不要自己拼串——自己拼出来的句子，换语序时就废了。</p>
+  <p><code>ModeChip(label: string)</code> 的形参改成 <code>ResourceStr</code>，因为它的标签现在是三枚资源；内部 <code>Text(label)</code> 不用动，组件本来就吃 <code>ResourceStr</code>。</p>
+
+  <h2 id="count">二、数出来才算改完</h2>
+<pre><code>硬编码中文    152 处 → 127 处
+$r 资源引用     8 处 →  34 处
+string.json    13 条 →  39 条（中英各 39，占位符逐条对齐）
+抽取统计  137 次 / 129 条 → 112 次 / 109 条
+          static 103 → 79，concat 34 → 33</code></pre>
+  <p>登录页从 24 处掉到 5 处，剩下的全是 <code>tip</code> 赋值。详情页 8 处归零，因为它的文案没有一条带运行时变量。</p>
+
+  <h2 id="pack">三、解包，证明资源真进包了</h2>
+  <p>编译通过不代表资源进去了。把 HAP 拆开看 <code>resources.index</code>：</p>
+<pre><code>resources.index  1,658 B（第 19 课试点）→ 4,439 B
+英文 "Sign in" ×2 · "Checked in" ×1 · "Account" ×2   ← en_US 也在包里
+中文 "登录" / "已打卡" / "当前登录："               ← base 也在包里</code></pre>
+  <p>中英双向都在，说明 <code>$r</code> 不是编译期被优化掉的死代码。这里有个小坑：<code>strings</code> 命令只认 ASCII 连续串，中文要另用 UTF-8 字节匹配才看得见——第一次查「已打卡」得 0，是工具看不见，不是资源丢了。</p>
+
+  <h2 id="drift">四、顺手核出更大的问题</h2>
+  <p>迁移时我先跑了 <code>lint</code> 和 <code>extract</code>，结果都还是旧数字：13 条 key、8 处 <code>$r</code>。真源明明已经改了。翻工具源码才发现：</p>
+<pre><code>const SNAP = join(HERE, '..', '..', 'project');
+const ROOT = process.env.PROJECT_ROOT
+  || (readdirSync(SNAP).includes('entry') ? SNAP : join(..., 'hvigor-project'));</code></pre>
+  <p>只要 <code>project/</code> 里有 <code>entry</code>，守门就一律读快照，<strong>真源连看都不看</strong>。而快照自第 13 课之后就没跟上过，所以那些 PASS 全是拿旧代码在自证清白。</p>
+  <p>于是写了个只干一件事的工具 <code>tools/drift/snapshot-check.mjs</code>：逐文件比 sha256，46 个源码与配置文件全量比对，报「缺失 / 漂移 / 多余」三类。首跑就抓出 2 处：</p>
+<pre><code>FAIL  快照无内容漂移  AppScope/app.json5, oh-package.json5
+
+app.json5     快照 versionCode 1000000 / 1.0.0   真源 1000100 / 1.0.1
+oh-package     快照 dependencies {}             真源含 @ohos/hypium ^1.0.30</code></pre>
+  <p>第一条说明快照里的版本号还停在 1.0.0——第 13 课的版本治理改了真源，没同步；第二条说明第 15 课加的单测依赖也没同步。两个都不是小事：<strong>守门工具看到的是一个没升级、没测试依赖的假工程</strong>。</p>
+
+  <h2 id="neg">五、守门自己也得能被抓坏</h2>
+  <p>新工具最容易变成"永远打勾"的装饰。所以配反证 <code>neg-test.mjs</code>：临时复制一份快照，分别注入三种病，每种都必须 FAIL 且点名到文件：</p>
+<pre><code>PASS  干净副本通过
+PASS  内容漂移被抓        （把「登录」改成「登陆」）
+PASS  漂移行点名到文件
+PASS  缺失文件被抓        （把 OfflineLogic.ets 挪走）
+PASS  缺失行点名到文件
+PASS  多余文件被抓        （塞一个 GhostPage.ets）
+PASS  多余行点名到文件</code></pre>
+  <p>同步完两处漂移后回归 <code>4 PASS · 0 FAIL</code>。以后每天的顺序定了：<strong>先 drift，再 lint</strong>。顺序反过来，就是在旧世界上贴新的合格证。</p>
+
+  <h2 id="build">六、产物</h2>
+<pre><code>rm -rf entry/build &amp;&amp; ./build.sh   → BUILD SUCCESSFUL 1 min 2 s 171 ms
+entry-default-unsigned.hap  3,659,367 B（第 23 课 3,655,741，+3,626）
+harmony-learn-1.0.1-signed.hap 3,730,388 B · 验签通过 · 篡改反证符合预期
+arkts-verify error=0 warning=0
+单测 44 · 存储 21 · 接口 13 · 卡片 21 · 合并 15 全 PASS</code></pre>
+  <p>+3.6 KB 是 26 条双语文案与更长的资源索引，换掉的是散在代码里的 25 处中文。</p>
+
+  <h2 id="limit">七、边界</h2>
+  <ul>
+    <li><strong>还剩 127 处</strong>：Index 41（其中大半是课程种子数据，属于内容不属于界面文案，不该外置）、提醒页 35、会话页 29，登录页 5。</li>
+    <li><strong>运行时提示语未迁</strong>：<code>this.tip = '...'</code> 这类要迁得把字段类型从 <code>string</code> 改成 <code>ResourceStr</code>，且与 <code>tip !== ''</code> 的判断、与 <code>'+ n +'</code> 拼接全部重写；拼接句得改成 <code>%d/%s</code> 整句资源，否则中英语序无法对齐。这是下一批的活，不与本课混做。</li>
+    <li><strong>文字宽度未验</strong>：英文比中文长，按钮与输入框的 <code>placeholder</code> 换成英文后会不会截断，没有真机就没法看。</li>
+    <li>漂移守门只比<strong>源码与配置</strong>，不比 <code>artifact/</code> 和构建产物；二进制清单另有 MANIFEST 管。</li>
+    <li>快照是手工同步的：真正省事的做法是让 <code>sync-demo</code> 脚本从真源一键拉齐，本轮没做。</li>
+  </ul>
+
+  <p class="footer-note">新增：<code>tools/drift/snapshot-check.mjs</code>、<code>tools/drift/neg-test.mjs</code>；改动：<code>LoginPage.ets</code>（24→5）、<code>DetailPage.ets</code>（8→0）、<code>string.json × 2</code>（+26 条双语）。跑法：<code>node tools/drift/snapshot-check.mjs &amp;&amp; node tools/i18n/lint.mjs</code>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

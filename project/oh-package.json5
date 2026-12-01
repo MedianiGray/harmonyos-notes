@@ -3,5 +3,9 @@
   "name": "harmony-learn",
   "version": "1.0.0",
   "description": "五课工程化验证",
-  "dependencies": {}
+  "dependencies": {
+    "@ohos/hypium": "^1.0.30"
+  },
+  "devDependencies": {},
+  "dynamicDependencies": {}
 }

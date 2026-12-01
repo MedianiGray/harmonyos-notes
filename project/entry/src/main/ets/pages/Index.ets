@@ -10,7 +10,7 @@ import { SessionsPage } from './SessionsPage';
 import { LoginPage } from './LoginPage';
 import { ReminderPage } from './ReminderPage';
 import { isLoggedIn, loggedUser, isRevoked } from 'libcommon';
-import { mergeDoneIds, MergeResult } from 'libcommon';
+import { mergeDoneIds, MergeResult, judgeCache, cacheAgeText, CacheState, CachedLessons } from 'libcommon';
 
 @Entry
 @Component
@@ -176,13 +176,22 @@ struct Index {
       this.doneIds = merged.done;
       await this.store.saveDoneIds(merged.done);
       await this.store.saveTotal(mapped.length);
+      await this.store.saveLessonsCache(mapped);
       if (merged.addedFromRemote > 0 || merged.keptLocalOnly > 0) {
         await pushProgressMerged(merged.done);
         this.tip = this.tip + '（合并本地 +' + merged.keptLocalOnly.toString() + '）';
       }
       this.tip = (useAgc ? 'AGC ' : '自建云 ') + mapped.length + ' 课，已完成 ' + progress.done.length + ' / ' + progress.total;
     } catch (e) {
-      this.tip = '云连接失败：' + (e as Error).message;
+      // 弱网/断网：先看本地课表缓存，能用就让用户继续干活，别给一片空白
+      const cache: CachedLessons = await this.store.loadLessonsCache();
+      const state: CacheState = judgeCache(cache.items.length, cache.savedAt, Date.now(), 7 * 24 * 3600 * 1000);
+      if (state.usable) {
+        this.items = cache.items;
+        this.tip = '云连接失败，已用离线课表（' + cache.items.length.toString() + ' 课，缓存于 ' + cacheAgeText(cache.savedAt, Date.now()) + '）';
+      } else {
+        this.tip = '云连接失败：' + (e as Error).message;
+      }
     } finally {
       this.syncing = false;
     }

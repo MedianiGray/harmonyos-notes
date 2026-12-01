@@ -51,6 +51,110 @@
     {
       "name": "widget_open",
       "value": "打开"
+    },
+    {
+      "name": "login_title",
+      "value": "账号"
+    },
+    {
+      "name": "login_tab_login",
+      "value": "登录"
+    },
+    {
+      "name": "login_tab_register",
+      "value": "注册"
+    },
+    {
+      "name": "login_tab_change",
+      "value": "改密"
+    },
+    {
+      "name": "login_current_who",
+      "value": "当前登录：%s"
+    },
+    {
+      "name": "login_memory_only",
+      "value": "凭据只存在本次运行的内存里，退出应用即失效"
+    },
+    {
+      "name": "login_logout",
+      "value": "登出本机"
+    },
+    {
+      "name": "login_ph_user",
+      "value": "账号（3-24 位字母数字）"
+    },
+    {
+      "name": "login_ph_oldpass",
+      "value": "旧密码"
+    },
+    {
+      "name": "login_ph_pass",
+      "value": "密码（至少 8 位）"
+    },
+    {
+      "name": "login_ph_invite",
+      "value": "邀请码"
+    },
+    {
+      "name": "login_ph_newpass",
+      "value": "新密码（至少 8 位）"
+    },
+    {
+      "name": "login_invite_hint",
+      "value": "注册需要管理员发的邀请码，没有码就没有账号"
+    },
+    {
+      "name": "login_change_hint",
+      "value": "改密成功后所有设备的 token 立即作废（版本号 +1）"
+    },
+    {
+      "name": "login_btn_busy",
+      "value": "处理中…"
+    },
+    {
+      "name": "login_btn_login",
+      "value": "登录"
+    },
+    {
+      "name": "login_btn_register",
+      "value": "注册"
+    },
+    {
+      "name": "login_btn_change",
+      "value": "确认改密"
+    },
+    {
+      "name": "login_ca_hint",
+      "value": "服务端地址已固定在包内，证书只信本地 CA"
+    },
+    {
+      "name": "detail_est_minutes",
+      "value": "预计 %d 分钟"
+    },
+    {
+      "name": "detail_done",
+      "value": "已打卡"
+    },
+    {
+      "name": "detail_undone",
+      "value": "未打卡"
+    },
+    {
+      "name": "detail_saving",
+      "value": "保存中…"
+    },
+    {
+      "name": "detail_uncheck",
+      "value": "取消打卡"
+    },
+    {
+      "name": "detail_check",
+      "value": "标记已打卡"
+    },
+    {
+      "name": "detail_back",
+      "value": "返回上一页"
     }
   ]
 }

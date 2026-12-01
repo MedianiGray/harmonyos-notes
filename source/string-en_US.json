@@ -19,6 +19,142 @@
     {
       "name": "common_back",
       "value": "Back"
+    },
+    {
+      "name": "module_desc",
+      "value": "HarmonyOS study log"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "HarmonyOS study log"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Study Log"
+    },
+    {
+      "name": "EntryFormAbility_label",
+      "value": "Study Log"
+    },
+    {
+      "name": "EntryFormAbility_desc",
+      "value": "Today's check-in progress"
+    },
+    {
+      "name": "widget_title",
+      "value": "Today's check-in"
+    },
+    {
+      "name": "widget_refresh",
+      "value": "Refresh"
+    },
+    {
+      "name": "widget_open",
+      "value": "Open"
+    },
+    {
+      "name": "login_title",
+      "value": "Account"
+    },
+    {
+      "name": "login_tab_login",
+      "value": "Sign in"
+    },
+    {
+      "name": "login_tab_register",
+      "value": "Sign up"
+    },
+    {
+      "name": "login_tab_change",
+      "value": "Password"
+    },
+    {
+      "name": "login_current_who",
+      "value": "Signed in as %s"
+    },
+    {
+      "name": "login_memory_only",
+      "value": "Credentials live in memory only and expire when the app closes"
+    },
+    {
+      "name": "login_logout",
+      "value": "Sign out"
+    },
+    {
+      "name": "login_ph_user",
+      "value": "Account (3-24 letters or digits)"
+    },
+    {
+      "name": "login_ph_oldpass",
+      "value": "Old password"
+    },
+    {
+      "name": "login_ph_pass",
+      "value": "Password (8+ chars)"
+    },
+    {
+      "name": "login_ph_invite",
+      "value": "Invite code"
+    },
+    {
+      "name": "login_ph_newpass",
+      "value": "New password (8+ chars)"
+    },
+    {
+      "name": "login_invite_hint",
+      "value": "Registration needs an invite code from the admin"
+    },
+    {
+      "name": "login_change_hint",
+      "value": "After a password change every device token is revoked (version +1)"
+    },
+    {
+      "name": "login_btn_busy",
+      "value": "Working…"
+    },
+    {
+      "name": "login_btn_login",
+      "value": "Sign in"
+    },
+    {
+      "name": "login_btn_register",
+      "value": "Create account"
+    },
+    {
+      "name": "login_btn_change",
+      "value": "Change password"
+    },
+    {
+      "name": "login_ca_hint",
+      "value": "Server address is baked into the package; only the local CA is trusted"
+    },
+    {
+      "name": "detail_est_minutes",
+      "value": "About %d min"
+    },
+    {
+      "name": "detail_done",
+      "value": "Checked in"
+    },
+    {
+      "name": "detail_undone",
+      "value": "Not yet"
+    },
+    {
+      "name": "detail_saving",
+      "value": "Saving…"
+    },
+    {
+      "name": "detail_uncheck",
+      "value": "Undo check-in"
+    },
+    {
+      "name": "detail_check",
+      "value": "Mark as done"
+    },
+    {
+      "name": "detail_back",
+      "value": "Back"
     }
   ]
 }
