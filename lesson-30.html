@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>30 · 巡检：服务活着不等于服务健康 | 鸿蒙学习记录</title>
+<meta name="description" content="六类离线检查 + 九条反证；巡检自己抓出「孤儿会话」，并在服务里补上清理。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html" aria-current="page">30</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>巡检：服务活着不等于服务健康</h1>
+  <p class="lead"><code>/health</code> 返回 200 只说明进程没死。这一课把「该一致的东西是否一致」写成可离线执行的六类检查。</p>
+
+  <div class="meta">
+    <span class="chip ok">11 项检查 · 9 条反证</span>
+    <span class="chip ok">自己抓出孤儿会话</span>
+  </div>
+
+  <h2>查什么</h2>
+  <table>
+    <tr><th>类</th><th>判据</th><th>不过关意味着</th></tr>
+    <tr><td>账号↔进度</td><td>每条 <code>users</code> 都能对上 <code>accounts</code></td><td>注销没清干净，或手改坏库</td></tr>
+    <tr><td>会话</td><td>不指向已删账号、不超过有效期</td><td>已注销的人还能续签</td></tr>
+    <tr><td>分片</td><td>可解析、单片人数不过大</td><td>写到慢，或某片已坏</td></tr>
+    <tr><td>对象</td><td><code>blobs</code> 里每个文件都有主</td><td>删账号漏删文件，空间泄漏</td></tr>
+    <tr><td>备份</td><td>24 h 内有、指纹与内容一致</td><td>坏档自愈时无路可退</td></tr>
+    <tr><td>证书</td><td>未过期、剩余 &gt; 30 天</td><td>TLS 静默失效</td></tr>
+  </table>
+  <p>全部只读，不起进程、不改数据。FAIL 时以非零退出，可直接挂 cron。</p>
+
+  <h2>判据写错过一次</h2>
+  <p>分片那栏最初用统计偏斜（最大片 ÷ 均值）判断，塞 60 人到同一片却抓不到——因为只有一片时均值就是 60，偏斜恒等于 1。改成<strong>危害驱动</strong>的绝对阈值：单片超过 5000 人（256 片约 70 万用户量级）才告警。判据要盯「会不会出事」，不是盯「像不像异常」。</p>
+
+  <h2>反证九条</h2>
+  <p>往副本里逐类注入坏数据，每一条巡检都必须红：基线零误报、孤儿会话、孤儿进度、坏分片、孤儿对象、备份过期、备份被篡改、证书临期（现场签一张 20 天的）、单片过大。</p>
+
+  <h2>它抓出的真问题</h2>
+  <p>写完巡检跑生产，发现一类残留：账号注销后，它的会话条目不会自己消失——<code>normalize()</code> 只看 <code>expireAt</code>，<code>sweep</code> 也一样。补上「指向已删账号即删」，两处都改。这类问题不会让服务崩，但会让「已注销」在后台留一条可续签的尾巴。</p>
+  <p>修完：巡检 11 PASS · 0 WARN · 0 FAIL，演练 16 条、多设备合并 14 条一并复跑通过。</p>
+
+  <p class="footer-note">新增：<code>ops/healthcheck.mjs</code>、<code>ops/healthcheck-neg.mjs</code>；改动：<code>server.mjs</code> 的 <code>normalize</code> 与 <code>sweep</code> 增加孤儿会话清理。跑法：<code>node ops/healthcheck.mjs</code>（FAIL 时退出码 1）。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
