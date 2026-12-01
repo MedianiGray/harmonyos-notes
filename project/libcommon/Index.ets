@@ -10,3 +10,4 @@ export * from './src/main/ets/logic/VersionRule';
 export * from './src/main/ets/logic/ReminderLogic';
 export * from './src/main/ets/logic/ProgressLogic';
 export * from './src/main/ets/logic/WidgetLogic';
+export * from './src/main/ets/logic/ProgressMerge';

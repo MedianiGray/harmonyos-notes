@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>21 · 多设备进度合并：把「登录就覆盖」改成并集 | 鸿蒙学习记录</title>
+<meta name="description" content="服务端加 rev 乐观并发，客户端带 baseRev 推送、409 后并集合并只重推一次，真服务端 14 条断言 + 替身 15 条全 PASS。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html">18 结构守门</a>
+      <a href="lesson-19.html">19 文案外置</a>
+      <a href="lesson-20.html">20 卡片链路</a>
+      <a href="lesson-21.html" aria-current="page">21 多设备合并</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>多设备进度合并：把「登录就覆盖」改成并集</h1>
+  <p class="lead">手机打两节、平板打一节、电脑登录同步——原来的写法是 <code>this.doneIds = progress.done</code>，<strong>云端一拉就把本机的离线记录冲掉</strong>。这一课在服务端加版本号、客户端做并集合并，先离线验 15 条，再打真服务端验 14 条。</p>
+
+  <div class="meta">
+    <span class="chip ok">替身 15 条 · 真服务端 14 条 全 PASS</span>
+    <span class="chip ok">409 语义真验 · 并集真落地</span>
+    <span class="chip warn">冲突只重试一次，连撞需用户重试</span>
+  </div>
+
+  <h2 id="bug">一、先认清丢的是什么</h2>
+  <p>打卡是「做过的证明」：两台设备各打了不同的课，合并后两边都不该丢。而覆盖式同步的语义是「云端为准」，本机没上传的记录在被拉取的一瞬间就消失了，连日志都不会留。这不是网络问题，是<strong>写入策略问题</strong>。</p>
+
+  <h2 id="server">二、服务端：加 rev，做乐观并发</h2>
+  <p>用户对象加一个单调递增的 <code>rev</code>（老数据读出来按 0 兜底），<code>/fn/toggle</code> 与 <code>PUT /db/progress</code> 每次成功都推进它。GET 也把 <code>rev</code> 带回去。</p>
+  <table>
+    <tr><th>请求</th><th>服务端行为</th></tr>
+    <tr><td><code>PUT {done, baseRev}</code> 且 <code>baseRev === rev</code></td><td>写入、<code>rev+1</code>、200 回 <code>{done, rev}</code></td></tr>
+    <tr><td><code>PUT</code> 且 <code>baseRev !== rev</code></td><td><strong>409</strong>，回 <code>{error:'conflict', done, rev}</code> 服务端最新快照，不写</td></tr>
+    <tr><td><code>PUT {done}</code> 不带 baseRev</td><td>直接覆盖（老客户端兼容），<code>rev+1</code></td></tr>
+  </table>
+  <p>关键在 409 返回<strong>服务端快照</strong>而不是只回错误码——客户端要能立刻合并，不必再发一次 GET。</p>
+
+  <h2 id="client">三、客户端：合并、重推、等价就不写</h2>
+  <p><code>pushProgressMerged(local)</code> 四步：GET 拿 <code>rev</code> 与服务端 <code>done</code> → 并集 → PUT（带 <code>baseRev</code>）→ 若 409，用快照再合并、<strong>只重推一次</code></strong>。</p>
+  <p>其中一条容易被忽略的优化：<strong>合并结果若与服务端完全等价，就不写回</strong>，直接采纳服务端版本。否则每次落后版本都要白白打一次写，还平白推高 rev，让别的设备继续撞。</p>
+  <p>纯逻辑剥在 <code>logic/ProgressMerge.ets</code>：<code>mergeDoneIds</code>（并集 + 去非法值 + 升序，返回「远端新增几条、本地独占几条」）、<code>canonical</code>（规范化后比较）、<code>needsResend</code>。</p>
+
+  <h2 id="wire">四、接进同步路径</h2>
+<pre><code>const merged = mergeDoneIds(this.doneIds, progress.done);
+this.doneIds = merged.done;
+await this.store.saveDoneIds(merged.done);
+...
+if (merged.addedFromRemote &gt; 0 || merged.keptLocalOnly &gt; 0) {
+  await pushProgressMerged(merged.done);
+  this.tip += '（合并本地 +' + merged.keptLocalOnly + '）';
+}</code></pre>
+  <p>只在两端真有差异时才回推，平时同步不多打一次写；提示里告诉用户「本地有 N 条被保住」，<strong>让合并这件事对用户可见</strong>。</p>
+
+  <h2 id="mock">五、替身层：15 条</h2>
+  <table>
+    <tr><th>链路</th><th>判据</th></tr>
+    <tr><td>正常合并</td><td>恰好 GET+PUT 两次，body 里 <code>baseRev:2</code> 与 GET 一致</td></tr>
+    <tr><td>409 冲突</td><td>结果 <code>[1,2,3]</code>，PUT 恰好两次（不无限重试）</td></tr>
+    <tr><td>等价不写</td><td>PUT 只一次，直接采纳服务端</td></tr>
+    <tr><td>401 续签</td><td>PUT 两次、GET 一次，不递归爆栈</td></tr>
+    <tr><td>纯逻辑</td><td>并集、远端新增计数、非法值过滤、等价判定</td></tr>
+  </table>
+
+  <h2 id="real">六、真服务端：14 条</h2>
+  <p>起真 HTTPS 服务、真注册、真拿 token，再用两台「设备」的时序打：</p>
+<pre><code>PASS  A 写入成功（rev 0→1）
+PASS  B 写入成功（读到 rev 1，写 [3]）
+PASS  旧 rev 被拒 409
+PASS  409 回服务端快照 [3]
+PASS  409 回新 rev 2
+PASS  合并重推成功
+PASS  最终并集 [1,2,3]
+PASS  读回并集 [1,2,3]
+PASS  无 baseRev 兼容覆盖
+PASS  测试账号已注销</code></pre>
+  <p>14 条全 PASS，包括「409 不准写」与「老客户端不带 baseRev 仍可覆盖」两条容易互相打架的语义。测试结束顺手用第 14 课的自助注销把账号清掉，不给服务端留垃圾。</p>
+
+  <h2 id="build">七、真编译与签名</h2>
+  <ul>
+    <li>增量构建 <code>BUILD SUCCESSFUL in 51 s 80 ms</code>；</li>
+    <li>HAP <strong>3,646,563</strong>（第 20 课 3,634,580，本轮 +11,983）；签名 <strong>3,716,236</strong>，<code>Verify success</code>，篡改反证失败；</li>
+    <li>单测 32 条（新增 6 条合并逻辑）、声明级 <code>error=0 warning=0</code>；四套 mock 共 <strong>49 条</strong>；结构守门与文案 lint 均 0 FAIL。</li>
+  </ul>
+
+  <h2 id="limit">八、边界</h2>
+  <ul>
+    <li><strong>只重试一次</strong>：两台设备在同一 rev 上连撞时，第二次仍可能 409并暴露给用户，不做无限重试——避免把并发故障变成死循环。</li>
+    <li>不是 CRDT：语义是「并集」，因此<strong>取消打卡无法跨设备传播</strong>（A 取消某课，B 仍保留会再合回去）。这是产品取舍，不是技术遗漏，需要在文档里写清。</li>
+    <li><code>rev</code> 存盘但不带时间戳，服务重启不会清零；多进程部署需要换成数据库自增。</li>
+    <li>真机未验：断网重连、切后台后 token 过期、弱网下 PUT 超时的具体表现。</li>
+  </ul>
+
+  <p class="footer-note">新增/改动：<code>cloud/server.mjs</code>（rev + PUT 409）、<code>CloudClient.putProgress/pushProgressMerged</code>、<code>logic/ProgressMerge.ets</code>、<code>Index</code> 同步并集；测试 <code>tools/mock/run-progress-merge-tests.mjs</code>（15 条）、<code>cloud/ops/progress-merge-test.mjs</code>（14 条）。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

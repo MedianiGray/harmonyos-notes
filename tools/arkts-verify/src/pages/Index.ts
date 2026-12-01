@@ -2,7 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { StudyItem } from 'libcommon';
 import { Store } from 'libcommon';
 import { fetchLessons, RemoteLesson } from 'libcommon';
-import { cloudLessons, cloudProgress, CloudLesson } from 'libcommon';
+import { cloudLessons, cloudProgress, CloudLesson, putProgress, pushProgressMerged } from 'libcommon';
 import { initAgc, agcLessons, agcProgress } from 'libcommon';
 import { DetailPage } from './DetailPage';
 import { StatsPage } from './StatsPage';
@@ -10,6 +10,7 @@ import { SessionsPage } from './SessionsPage';
 import { LoginPage } from './LoginPage';
 import { ReminderPage } from './ReminderPage';
 import { isLoggedIn, loggedUser, isRevoked } from 'libcommon';
+import { mergeDoneIds, MergeResult } from 'libcommon';
 
 
 
@@ -173,8 +174,15 @@ class Index {
       }
       const progress = useAgc ? await agcProgress() : await cloudProgress();
       this.items = mapped;
-      this.doneIds = progress.done;
+      // 本地可能离线打过卡：直接覆盖云端会把本地进度吞掉，这里取并集再回推
+      const merged: MergeResult = mergeDoneIds(this.doneIds, progress.done);
+      this.doneIds = merged.done;
+      await this.store.saveDoneIds(merged.done);
       await this.store.saveTotal(mapped.length);
+      if (merged.addedFromRemote > 0 || merged.keptLocalOnly > 0) {
+        await pushProgressMerged(merged.done);
+        this.tip = this.tip + '（合并本地 +' + merged.keptLocalOnly.toString() + '）';
+      }
       this.tip = (useAgc ? 'AGC ' : '自建云 ') + mapped.length + ' 课，已完成 ' + progress.done.length + ' / ' + progress.total;
     } catch (e) {
       this.tip = '云连接失败：' + (e as Error).message;

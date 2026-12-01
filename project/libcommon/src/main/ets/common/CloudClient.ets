@@ -1,4 +1,5 @@
 import { http } from '@kit.NetworkKit';
+import { mergeDoneIds, needsResend, MergeResult } from '../logic/ProgressMerge';
 
 // 自建云的客户端。真实 AGC 把这里换成 CloudFoundation Kit（cloudFunction / cloudDB / cloudStorage），
 // 调用形态一致：一次请求 → 结构化返回 → 失败有明确错误码。鉴权那层 AGC 由 SDK 托管，本文件可整段删。
@@ -20,6 +21,14 @@ export interface ProgressResp {
   done: number[];
   updatedAt: number;
   total: number;
+  rev: number;
+}
+
+// PUT 结果：conflict=true 表示服务端已变，done/rev 是服务端最新快照，调用方合并后重试
+export interface PutProgressResp {
+  done: number[];
+  rev: number;
+  conflict: boolean;
 }
 
 // 服务端返回的是一对 token：access 短命、refresh 长命，二者都带 ver（吊销版本）与 sid（会话）
@@ -57,6 +66,7 @@ export interface ToggleResp {
   requestId: string;
   done: number[];
   updatedAt: number;
+  rev: number;
 }
 
 // HTTPS：服务端用自签 CA 签的证书，客户端只信这一张（证书固定）。真机换局域网 IP
@@ -92,12 +102,12 @@ export function isRevoked(): boolean {
 }
 
 // createHttp 也会抛：放进 try 且必须配 catch，只写 finally 时类型检查器会报 TS28040
-async function request(path: string, payload: string, bearer: string): Promise<HttpResult> {
+async function request(path: string, payload: string, bearer: string, method?: http.RequestMethod): Promise<HttpResult> {
   let req: http.HttpRequest | null = null;
   try {
     req = http.createHttp();
     const resp: http.HttpResponse = await req.request(BASE + path, {
-      method: path.indexOf('/db/') === 0 ? http.RequestMethod.GET : http.RequestMethod.POST,
+      method: method !== undefined ? method : (path.indexOf('/db/') === 0 ? http.RequestMethod.GET : http.RequestMethod.POST),
       expectDataType: http.HttpDataType.STRING,
       connectTimeout: 8000,
       readTimeout: 8000,
@@ -260,6 +270,54 @@ export async function cloudLessons(): Promise<CloudLesson[]> {
 export async function cloudProgress(): Promise<ProgressResp> {
   const text: string = await call('/db/progress', '', false);
   return JSON.parse(text) as ProgressResp;
+}
+
+// 推全量进度。带 baseRev 做乐观并发：服务端版本变了就返 409 语义（conflict=true），
+// 调用方拿服务端快照做并集合并，再重试一次；绝不在版本不明时强行覆盖。
+export async function putProgress(ids: number[], baseRev: number, retried?: boolean): Promise<PutProgressResp> {
+  const bearer: string = await ensureAccess();
+  const items: string[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    items.push(ids[i].toString());
+  }
+  const payload: string = '{"done":[' + items.join(',') + '],"baseRev":' + baseRev.toString() + '}';
+  const r: HttpResult = await request('/db/progress', payload, bearer, http.RequestMethod.PUT);
+  if (r.code === http.ResponseCode.UNAUTHORIZED) {
+    if (retried === true) {
+      clearAuth();
+      throw new Error('鉴权失败，请重新登录');
+    }
+    await refreshPair();
+    return await putProgress(ids, baseRev, true);
+  }
+  const parsed: ProgressResp = JSON.parse(r.text) as ProgressResp;
+  if (r.code === 409) {
+    const conflict: PutProgressResp = { done: parsed.done, rev: parsed.rev, conflict: true };
+    return conflict;
+  }
+  if (r.code !== http.ResponseCode.OK) {
+    throw new Error('进度保存失败 ' + r.code + '：' + r.text);
+  }
+  const okResp: PutProgressResp = { done: parsed.done, rev: parsed.rev, conflict: false };
+  return okResp;
+}
+
+// 端到端合并推送：GET 拿 rev 与服务端 done → 并集 → PUT。
+// PUT 撞上 409 说明别的设备刚写过：用服务端快照再合并一次，只重推一次；
+// 若合并后与服务端完全等价，就不写了，直接采纳服务端版本。
+export async function pushProgressMerged(local: number[]): Promise<number[]> {
+  const snap: ProgressResp = await cloudProgress();
+  let merged: number[] = mergeDoneIds(local, snap.done).done;
+  let r: PutProgressResp = await putProgress(merged, snap.rev);
+  if (r.conflict) {
+    const again: MergeResult = mergeDoneIds(merged, r.done);
+    merged = again.done;
+    if (!needsResend(merged, r.done)) {
+      return r.done;
+    }
+    r = await putProgress(merged, r.rev);
+  }
+  return r.done;
 }
 
 // 云函数：切换打卡，服务端回全量，客户端以返回值为准

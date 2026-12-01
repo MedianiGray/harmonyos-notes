@@ -52,9 +52,13 @@ export namespace http {
     return new FakeHttpRequest();
   }
 
+  export type RequestMethod = string;
+
   export const RequestMethod = {
     GET: 'GET',
-    POST: 'POST'
+    POST: 'POST',
+    PUT: 'PUT',
+    DELETE: 'DELETE'
   };
 
   export const HttpDataType = {

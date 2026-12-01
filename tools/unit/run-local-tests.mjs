@@ -18,7 +18,7 @@ if (!existsSync(TSC)) {
 }
 
 const out = mkdtempSync(join(tmpdir(), 'logic-unit-'))
-const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets']
+const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets', 'ProgressMerge.ets']
 const tscRun = spawnSync(process.execPath, [
   TSC, '--target', 'ES2021', '--module', 'commonjs', '--moduleResolution', 'node',
   '--skipLibCheck', '--strict', '--outDir', out, ...files.map(f => join(LOGIC_DIR, f))
@@ -32,6 +32,7 @@ const { encodeVersionCode, parseVersion } = await import(pathToFileURL(join(out,
 const { nextTriggerDelay } = await import(pathToFileURL(join(out, 'ReminderLogic.js')).href)
 const { makeDoneFlag, countDone } = await import(pathToFileURL(join(out, 'ProgressLogic.js')).href)
 const W = await import(pathToFileURL(join(out, 'WidgetLogic.js')).href)
+const M = await import(pathToFileURL(join(out, 'ProgressMerge.js')).href)
 
 const H = 3600 * 1000
 const MIN = 60 * 1000
@@ -85,6 +86,15 @@ eq('widget_mixed', JSON.stringify(W.parseDoneIds('[1,"x",2,null,3]')), '[1,2,3]'
 eq('widget_zero_total', JSON.stringify(W.formSnapshot(3, 0)), '{"doneText":"0 / 0","percent":0}')
 eq('widget_overflow', JSON.stringify(W.formSnapshot(9, 4)), '{"doneText":"4 / 4","percent":100}')
 eq('widget_half', JSON.stringify(W.formSnapshot(2, 4)), '{"doneText":"2 / 4","percent":50}')
+
+
+// 多设备进度合并
+eq('merge_union', JSON.stringify(M.mergeDoneIds([1, 2], [2, 3]).done), '[1,2,3]')
+eq('merge_added_remote', M.mergeDoneIds([1, 2], [2, 3]).addedFromRemote, 1)
+eq('merge_kept_local', M.mergeDoneIds([1, 2], [2, 3]).keptLocalOnly, 1)
+eq('merge_filter_bad', JSON.stringify(M.mergeDoneIds([1, -1, 1.5, NaN], [2]).done), '[1,2]')
+eq('merge_needs_resend_false', M.needsResend([1, 2], [2, 1]), false)
+eq('merge_needs_resend_true', M.needsResend([1, 3], [1, 2]), true)
 
 console.log(`\n${pass} PASS · ${fail} FAIL（源：${LOGIC_DIR}）`)
 process.exit(fail ? 1 : 0)
