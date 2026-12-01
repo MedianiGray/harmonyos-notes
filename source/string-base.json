@@ -1,0 +1,44 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "鸿蒙学习打卡"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "鸿蒙学习打卡"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "学习打卡"
+    },
+    {
+      "name": "EntryFormAbility_label",
+      "value": "学习打卡"
+    },
+    {
+      "name": "EntryFormAbility_desc",
+      "value": "今日打卡进度卡片"
+    },
+    {
+      "name": "stats_title",
+      "value": "学习统计"
+    },
+    {
+      "name": "stats_section",
+      "value": "按章节"
+    },
+    {
+      "name": "stats_done",
+      "value": "已完成 %d / %d 节"
+    },
+    {
+      "name": "stats_empty",
+      "value": "还没有任务，先去首页同步或新建一条"
+    },
+    {
+      "name": "common_back",
+      "value": "返回"
+    }
+  ]
+}

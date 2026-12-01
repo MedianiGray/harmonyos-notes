@@ -20,7 +20,7 @@ export class StatsPage {
             .fontSize(40)
             .fontWeight(FontWeight.Bold)
             .fontColor('#1A1B1C')
-          Text('已完成 ' + this.doneIds.length + ' / ' + this.items.length + ' 节')
+          Text($r('app.string.stats_done', this.doneIds.length, this.items.length))
             .fontSize(12)
             .fontColor('#6B7280')
           __ui(Stack({ alignContent: Alignment.Start }), (() => {
@@ -39,13 +39,13 @@ export class StatsPage {
 
         Divider().color('#E4E3DD')
 
-        Text('按章节')
+        Text($r('app.string.stats_section'))
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
           .width('100%')
 
         if (this.items.length === 0) {
-          Text('还没有任务，先去首页同步或新建一条')
+          Text($r('app.string.stats_empty'))
             .fontSize(13)
             .fontColor('#9CA3AF')
             .width('100%')
@@ -77,7 +77,7 @@ export class StatsPage {
           }, (s: ChapterStat) => s.chapter)
         }
 
-        Button('返回')
+        Button($r('app.string.common_back'))
           .width('100%')
           .height(44)
           .backgroundColor('#EEF3FA')
@@ -91,7 +91,7 @@ export class StatsPage {
       .padding(20)
       .alignItems(HorizontalAlign.Start)
     }))
-    .title('学习统计')
+    .title($r('app.string.stats_title'))
     .backgroundColor('#F4F3EE')
   }
 }

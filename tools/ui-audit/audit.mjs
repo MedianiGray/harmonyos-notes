@@ -176,7 +176,7 @@ if (UPDATE || !existsSync(BASELINE)) {
     if (!b) { wor('基线里没有这个页面（新增页需更新基线）', n); driftWarn++; continue; }
     for (const key of ['onClick', 'onChange', 'onSubmit', 'onAppear', 'pushPath']) {
       if (c[key] < b[key]) { bad(`${n} 交互点减少：${key} ${b[key]} → ${c[key]}`, '可能静默删了交互'); driftBad++; }
-      else if (c[key] > b[key]) wor(`${n} 交互点增加：${key} ${b[key]} → ${c[key]}`, '确认是有意新增'); driftWarn++;
+      else if (c[key] > b[key]) { wor(`${n} 交互点增加：${key} ${b[key]} → ${c[key]}`, '确认是有意新增'); driftWarn++; }
     }
     if (c.componentsCount < b.componentsCount * 0.8) {
       bad(`${n} 组件数明显减少：${b.componentsCount} → ${c.componentsCount}`, '可能误删结构块'); driftBad++;

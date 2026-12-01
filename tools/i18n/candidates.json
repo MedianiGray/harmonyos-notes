@@ -1,0 +1,1319 @@
+{
+  "generatedAt": "2026-12-01T06:06:46.654Z",
+  "totals": {
+    "occurrences": 145,
+    "unique": 135,
+    "files": 10,
+    "byKind": {
+      "static": 110,
+      "concat": 35
+    }
+  },
+  "items": [
+    {
+      "file": "entry/src/main/ets/entryability/EntryAbility.ets",
+      "line": 17,
+      "page": "entryability",
+      "text": "loadContent 失败: %{public}s",
+      "key": "entryability_bf2dbf",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/entryability/EntryAbility.ets",
+      "line": 20,
+      "page": "entryability",
+      "text": "loadContent 成功",
+      "key": "entryability_f238ee",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/DetailPage.ets",
+      "line": 76,
+      "page": "detailpage",
+      "text": "预计 ",
+      "key": "detailpage_f06180",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/DetailPage.ets",
+      "line": 76,
+      "page": "detailpage",
+      "text": " 分钟",
+      "key": "detailpage_5b0acd",
+      "kind": "concat",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/DetailPage.ets",
+      "line": 79,
+      "page": "detailpage",
+      "text": "已打卡",
+      "key": "detailpage_263ea2",
+      "kind": "static",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/DetailPage.ets",
+      "line": 79,
+      "page": "detailpage",
+      "text": "未打卡",
+      "key": "detailpage_419716",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/DetailPage.ets",
+      "line": 85,
+      "page": "detailpage",
+      "text": "保存中…",
+      "key": "detailpage_6644f0",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/DetailPage.ets",
+      "line": 85,
+      "page": "detailpage",
+      "text": "取消打卡",
+      "key": "detailpage_ee49d8",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/DetailPage.ets",
+      "line": 85,
+      "page": "detailpage",
+      "text": "标记已打卡",
+      "key": "detailpage_e3515b",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/DetailPage.ets",
+      "line": 93,
+      "page": "detailpage",
+      "text": "返回上一页",
+      "key": "detailpage_b14f0f",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 24,
+      "page": "index",
+      "text": "ArkTS 语言基础",
+      "key": "index_bf2d3d",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 25,
+      "page": "index",
+      "text": "第 1 章",
+      "key": "index_a80f39",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 26,
+      "page": "index",
+      "text": "ArkTS 在 TypeScript 上做了强约束：禁止 any、对象字面量必须有明确类型。先把约束跑顺，后面少踩一半坑。",
+      "key": "index_d1875a",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 31,
+      "page": "index",
+      "text": "ArkUI 布局与组件",
+      "key": "index_b97a8e",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 32,
+      "page": "index",
+      "text": "第 2 章",
+      "key": "index_d1f58a",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 33,
+      "page": "index",
+      "text": "Row / Column / Stack / Flex / RelativeContainer 五套布局，重点是 layoutWeight 与主轴交叉轴。",
+      "key": "index_48b4e1",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 38,
+      "page": "index",
+      "text": "状态管理 @State",
+      "key": "index_176980",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 39,
+      "page": "index",
+      "text": "第 3 章",
+      "key": "index_13010e",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 40,
+      "page": "index",
+      "text": "状态一变 UI 自动重绘。本课再加一层：状态要能落盘，杀进程重开还在。",
+      "key": "index_7872ea",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 45,
+      "page": "index",
+      "text": "Navigation 页面跳转",
+      "key": "index_92aa8c",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 46,
+      "page": "index",
+      "text": "第 4 章",
+      "key": "index_0beee5",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 47,
+      "page": "index",
+      "text": "NavPathStack 管栈、pushPath 入栈带参、NavDestination 承接子页，官方推荐替代 router。",
+      "key": "index_ba4419",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 69,
+      "page": "index",
+      "text": "本地存储不可用，打卡状态将不保存",
+      "key": "index_eba90d",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 94,
+      "page": "index",
+      "text": "云端",
+      "key": "index_565481",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 95,
+      "page": "index",
+      "text": "来自云端接口：",
+      "key": "index_7f32b7",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 100,
+      "page": "index",
+      "text": "同步成功，共 ",
+      "key": "index_5c35d7",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 100,
+      "page": "index",
+      "text": " 条",
+      "key": "index_eb8c2d",
+      "kind": "concat",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 102,
+      "page": "index",
+      "text": "同步失败，已保留本地数据",
+      "key": "index_c7fd64",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 151,
+      "page": "index",
+      "text": "会话已被吊销，请重新登录",
+      "key": "index_701054",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 151,
+      "page": "index",
+      "text": "还没登录，先点「账号」",
+      "key": "index_261769",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 167,
+      "page": "index",
+      "text": "云函数返回：",
+      "key": "index_f9e7e2",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 174,
+      "page": "index",
+      "text": "自建云 ",
+      "key": "index_ea3a33",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 174,
+      "page": "index",
+      "text": " 课，已完成 ",
+      "key": "index_9886fe",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 176,
+      "page": "index",
+      "text": "云连接失败：",
+      "key": "index_106a1c",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 187,
+      "page": "index",
+      "text": "鸿蒙学习打卡",
+      "key": "index_7fed85",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 191,
+      "page": "index",
+      "text": "已完成 ",
+      "key": "index_6666f9",
+      "kind": "concat",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 199,
+      "page": "index",
+      "text": "账号",
+      "key": "index_901384",
+      "kind": "static",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 209,
+      "page": "index",
+      "text": "提醒",
+      "key": "index_81944e",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 219,
+      "page": "index",
+      "text": "设备",
+      "key": "index_01f2c1",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 229,
+      "page": "index",
+      "text": "自建云",
+      "key": "index_1216cc",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 239,
+      "page": "index",
+      "text": "统计",
+      "key": "index_ca8ffc",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 255,
+      "page": "index",
+      "text": "云端同步",
+      "key": "index_88f822",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 269,
+      "page": "index",
+      "text": "搜索任务名或描述",
+      "key": "index_1e124a",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 290,
+      "page": "index",
+      "text": "没有匹配“",
+      "key": "index_a6843c",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 290,
+      "page": "index",
+      "text": "”的任务",
+      "key": "index_823508",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 306,
+      "page": "index",
+      "text": " 分钟",
+      "key": "index_5b0acd",
+      "kind": "concat",
+      "duplicateOf": "entry/src/main/ets/pages/DetailPage.ets:76"
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 314,
+      "page": "index",
+      "text": "已打卡",
+      "key": "index_263ea2",
+      "kind": "static",
+      "duplicateOf": "entry/src/main/ets/pages/DetailPage.ets:79"
+    },
+    {
+      "file": "entry/src/main/ets/pages/Index.ets",
+      "line": 344,
+      "page": "index",
+      "text": "学习打卡",
+      "key": "index_823b56",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 20,
+      "page": "loginpage",
+      "text": "会话已被吊销（被踢下线或改了密码），请重新登录",
+      "key": "loginpage_933e60",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 30,
+      "page": "loginpage",
+      "text": "注册成功，用同一组账号密码登录",
+      "key": "loginpage_7fb6a7",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 34,
+      "page": "loginpage",
+      "text": "密码已改，所有设备已下线，请重新登录",
+      "key": "loginpage_ac43a5",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 40,
+      "page": "loginpage",
+      "text": "登录成功",
+      "key": "loginpage_299131",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 54,
+      "page": "loginpage",
+      "text": "已登出本机",
+      "key": "loginpage_83935b",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 75,
+      "page": "loginpage",
+      "text": "登录",
+      "key": "loginpage_21f1e8",
+      "kind": "static",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 76,
+      "page": "loginpage",
+      "text": "注册",
+      "key": "loginpage_da0e5f",
+      "kind": "static",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 77,
+      "page": "loginpage",
+      "text": "改密",
+      "key": "loginpage_bb974d",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 83,
+      "page": "loginpage",
+      "text": "当前登录：",
+      "key": "loginpage_a16981",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 87,
+      "page": "loginpage",
+      "text": "凭据只存在本次运行的内存里，退出应用即失效",
+      "key": "loginpage_19d63c",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 91,
+      "page": "loginpage",
+      "text": "登出本机",
+      "key": "loginpage_923a59",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 108,
+      "page": "loginpage",
+      "text": "账号（3-24 位字母数字）",
+      "key": "loginpage_8599b1",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 118,
+      "page": "loginpage",
+      "text": "旧密码",
+      "key": "loginpage_8a4f13",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 118,
+      "page": "loginpage",
+      "text": "密码（至少 8 位）",
+      "key": "loginpage_692b63",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 129,
+      "page": "loginpage",
+      "text": "邀请码",
+      "key": "loginpage_a8e3e2",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 137,
+      "page": "loginpage",
+      "text": "注册需要管理员发的邀请码，没有码就没有账号",
+      "key": "loginpage_cace70",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 144,
+      "page": "loginpage",
+      "text": "新密码（至少 8 位）",
+      "key": "loginpage_0d551c",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 153,
+      "page": "loginpage",
+      "text": "改密成功后所有设备的 token 立即作废（版本号 +1）",
+      "key": "loginpage_d91cb7",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 166,
+      "page": "loginpage",
+      "text": "处理中…",
+      "key": "loginpage_1cac8a",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 166,
+      "page": "loginpage",
+      "text": "注册",
+      "key": "loginpage_da0e5f",
+      "kind": "static",
+      "duplicateOf": "entry/src/main/ets/pages/LoginPage.ets:76"
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 166,
+      "page": "loginpage",
+      "text": "确认改密",
+      "key": "loginpage_c2d250",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 166,
+      "page": "loginpage",
+      "text": "登录",
+      "key": "loginpage_21f1e8",
+      "kind": "static",
+      "duplicateOf": "entry/src/main/ets/pages/LoginPage.ets:75"
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 176,
+      "page": "loginpage",
+      "text": "服务端地址已固定在包内，证书只信本地 CA",
+      "key": "loginpage_3fd546",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/LoginPage.ets",
+      "line": 186,
+      "page": "loginpage",
+      "text": "账号",
+      "key": "loginpage_901384",
+      "kind": "static",
+      "duplicateOf": "entry/src/main/ets/pages/Index.ets:199"
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 10,
+      "page": "reminderpage",
+      "text": "未检查",
+      "key": "reminderpage_ed9ec8",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 23,
+      "page": "reminderpage",
+      "text": "已授权",
+      "key": "reminderpage_284cc0",
+      "kind": "static",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 23,
+      "page": "reminderpage",
+      "text": "未授权",
+      "key": "reminderpage_86bddc",
+      "kind": "static",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 31,
+      "page": "reminderpage",
+      "text": "已授权",
+      "key": "reminderpage_284cc0",
+      "kind": "static",
+      "duplicateOf": "entry/src/main/ets/pages/ReminderPage.ets:23"
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 31,
+      "page": "reminderpage",
+      "text": "未授权（已降级为页内提示）",
+      "key": "reminderpage_08ba01",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 32,
+      "page": "reminderpage",
+      "text": "通知已打开",
+      "key": "reminderpage_ad96e5",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 32,
+      "page": "reminderpage",
+      "text": "你拒绝了通知，提醒只能显示在本页",
+      "key": "reminderpage_291e88",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 48,
+      "page": "reminderpage",
+      "text": "时间要是 0-23 时、0-59 分",
+      "key": "reminderpage_06e3bb",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 53,
+      "page": "reminderpage",
+      "text": "未授权",
+      "key": "reminderpage_86bddc",
+      "kind": "static",
+      "duplicateOf": "entry/src/main/ets/pages/ReminderPage.ets:23"
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 54,
+      "page": "reminderpage",
+      "text": "通知没开，先点「申请通知权限」",
+      "key": "reminderpage_7491a8",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 57,
+      "page": "reminderpage",
+      "text": "该打卡了",
+      "key": "reminderpage_1f65bf",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 57,
+      "page": "reminderpage",
+      "text": "今天的学习任务还没完成",
+      "key": "reminderpage_f9944a",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 61,
+      "page": "reminderpage",
+      "text": "已登记 #",
+      "key": "reminderpage_b93a8e",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 61,
+      "page": "reminderpage",
+      "text": "，约 ",
+      "key": "reminderpage_6ec5d5",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 61,
+      "page": "reminderpage",
+      "text": " 小时后触发",
+      "key": "reminderpage_4159dd",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 63,
+      "page": "reminderpage",
+      "text": "登记失败：",
+      "key": "reminderpage_8c900c",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 73,
+      "page": "reminderpage",
+      "text": "已清空全部提醒",
+      "key": "reminderpage_c58964",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 73,
+      "page": "reminderpage",
+      "text": "清空失败",
+      "key": "reminderpage_640f12",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 83,
+      "page": "reminderpage",
+      "text": "后台任务已停",
+      "key": "reminderpage_2f248a",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 88,
+      "page": "reminderpage",
+      "text": "后台任务已起，10 分钟后自动停",
+      "key": "reminderpage_a14b31",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 88,
+      "page": "reminderpage",
+      "text": "申请失败，可能有别的任务在跑",
+      "key": "reminderpage_276e85",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 101,
+      "page": "reminderpage",
+      "text": "每天",
+      "key": "reminderpage_5e4715",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 113,
+      "page": "reminderpage",
+      "text": "时",
+      "key": "reminderpage_a34801",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 125,
+      "page": "reminderpage",
+      "text": "分",
+      "key": "reminderpage_0d7416",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 132,
+      "page": "reminderpage",
+      "text": "通知权限：",
+      "key": "reminderpage_c6cc93",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 135,
+      "page": "reminderpage",
+      "text": "检查",
+      "key": "reminderpage_40ffb3",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 143,
+      "page": "reminderpage",
+      "text": "申请",
+      "key": "reminderpage_bfdd7d",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 154,
+      "page": "reminderpage",
+      "text": "已登记提醒：",
+      "key": "reminderpage_b229ee",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 154,
+      "page": "reminderpage",
+      "text": " 条",
+      "key": "reminderpage_eb8c2d",
+      "kind": "concat",
+      "duplicateOf": "entry/src/main/ets/pages/Index.ets:100"
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 159,
+      "page": "reminderpage",
+      "text": "登记每日提醒",
+      "key": "reminderpage_89c047",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 169,
+      "page": "reminderpage",
+      "text": "清空全部提醒",
+      "key": "reminderpage_aac279",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 182,
+      "page": "reminderpage",
+      "text": "停止后台任务",
+      "key": "reminderpage_ba5750",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 182,
+      "page": "reminderpage",
+      "text": "开始后台任务（10 分钟）",
+      "key": "reminderpage_8ce1ef",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 200,
+      "page": "reminderpage",
+      "text": "提醒由系统代理托管，应用退到后台也会响；通知被拒后只剩页内提示",
+      "key": "reminderpage_399d5c",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/ReminderPage.ets",
+      "line": 210,
+      "page": "reminderpage",
+      "text": "打卡提醒",
+      "key": "reminderpage_b5c835",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 25,
+      "page": "sessionspage",
+      "text": "读取失败：",
+      "key": "sessionspage_97b116",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 34,
+      "page": "sessionspage",
+      "text": "已退出 ",
+      "key": "sessionspage_983867",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 34,
+      "page": "sessionspage",
+      "text": "退出失败",
+      "key": "sessionspage_aa8452",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 37,
+      "page": "sessionspage",
+      "text": "退出失败：",
+      "key": "sessionspage_6c0997",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 43,
+      "page": "sessionspage",
+      "text": "请输入登录密码再确认",
+      "key": "sessionspage_178d29",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 50,
+      "page": "sessionspage",
+      "text": "账号已注销：清掉 ",
+      "key": "sessionspage_f452d1",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 50,
+      "page": "sessionspage",
+      "text": " 个会话、",
+      "key": "sessionspage_400928",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 50,
+      "page": "sessionspage",
+      "text": " 个对象，请重新登录或注册",
+      "key": "sessionspage_f0c978",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 55,
+      "page": "sessionspage",
+      "text": "注销失败：",
+      "key": "sessionspage_43df70",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 65,
+      "page": "sessionspage",
+      "text": "刚刚",
+      "key": "sessionspage_9e6366",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 68,
+      "page": "sessionspage",
+      "text": " 分钟前",
+      "key": "sessionspage_7230a5",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 71,
+      "page": "sessionspage",
+      "text": " 小时前",
+      "key": "sessionspage_53119a",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 73,
+      "page": "sessionspage",
+      "text": " 天前",
+      "key": "sessionspage_73a4bf",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 80,
+      "page": "sessionspage",
+      "text": "共 ",
+      "key": "sessionspage_497064",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 80,
+      "page": "sessionspage",
+      "text": " 台设备",
+      "key": "sessionspage_a6fc1e",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 84,
+      "page": "sessionspage",
+      "text": "刷新",
+      "key": "sessionspage_38108e",
+      "kind": "static",
+      "refs": 2
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 116,
+      "page": "sessionspage",
+      "text": "本机",
+      "key": "sessionspage_8b4c1c",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 126,
+      "page": "sessionspage",
+      "text": "活跃",
+      "key": "sessionspage_8c0daf",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 132,
+      "page": "sessionspage",
+      "text": "退出本机",
+      "key": "sessionspage_170c48",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 132,
+      "page": "sessionspage",
+      "text": "踢下线",
+      "key": "sessionspage_dd57e5",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 157,
+      "page": "sessionspage",
+      "text": "没有活跃会话，先点首页「云端同步」登录一次",
+      "key": "sessionspage_6671b2",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 165,
+      "page": "sessionspage",
+      "text": "危险区",
+      "key": "sessionspage_ea465c",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 172,
+      "page": "sessionspage",
+      "text": "注销账号",
+      "key": "sessionspage_b1fc66",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 182,
+      "page": "sessionspage",
+      "text": "注销后账号、全部会话、学习进度与上传对象会立即删除，且无法恢复。同名可重新注册，但旧数据不会回来。",
+      "key": "sessionspage_7f2fa4",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 186,
+      "page": "sessionspage",
+      "text": "输入登录密码确认",
+      "key": "sessionspage_4b9444",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 195,
+      "page": "sessionspage",
+      "text": "取消",
+      "key": "sessionspage_4d0b46",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 204,
+      "page": "sessionspage",
+      "text": "注销中…",
+      "key": "sessionspage_79a966",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 204,
+      "page": "sessionspage",
+      "text": "确认注销",
+      "key": "sessionspage_525835",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/SessionsPage.ets",
+      "line": 223,
+      "page": "sessionspage",
+      "text": "登录设备",
+      "key": "sessionspage_ea2f3e",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/StatsPage.ets",
+      "line": 20,
+      "page": "statspage",
+      "text": "已完成 ",
+      "key": "statspage_6666f9",
+      "kind": "concat",
+      "duplicateOf": "entry/src/main/ets/pages/Index.ets:191"
+    },
+    {
+      "file": "entry/src/main/ets/pages/StatsPage.ets",
+      "line": 20,
+      "page": "statspage",
+      "text": " 节",
+      "key": "statspage_459605",
+      "kind": "concat",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/StatsPage.ets",
+      "line": 39,
+      "page": "statspage",
+      "text": "按章节",
+      "key": "statspage_8d7865",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/StatsPage.ets",
+      "line": 45,
+      "page": "statspage",
+      "text": "还没有任务，先去首页同步或新建一条",
+      "key": "statspage_0df889",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/StatsPage.ets",
+      "line": 77,
+      "page": "statspage",
+      "text": "返回",
+      "key": "statspage_11d024",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/pages/StatsPage.ets",
+      "line": 91,
+      "page": "statspage",
+      "text": "学习统计",
+      "key": "statspage_158430",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/widget/pages/WidgetCard.ets",
+      "line": 16,
+      "page": "widgetcard",
+      "text": "今日打卡",
+      "key": "widgetcard_6af4fd",
+      "kind": "static",
+      "refs": 1
+    },
+    {
+      "file": "entry/src/main/ets/widget/pages/WidgetCard.ets",
+      "line": 49,
+      "page": "widgetcard",
+      "text": "刷新",
+      "key": "widgetcard_38108e",
+      "kind": "static",
+      "duplicateOf": "entry/src/main/ets/pages/SessionsPage.ets:84"
+    },
+    {
+      "file": "entry/src/main/ets/widget/pages/WidgetCard.ets",
+      "line": 63,
+      "page": "widgetcard",
+      "text": "打开",
+      "key": "widgetcard_65fc81",
+      "kind": "static",
+      "refs": 1
+    }
+  ]
+}

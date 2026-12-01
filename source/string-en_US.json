@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "stats_title",
+      "value": "Study stats"
+    },
+    {
+      "name": "stats_section",
+      "value": "By chapter"
+    },
+    {
+      "name": "stats_done",
+      "value": "%d of %d lessons done"
+    },
+    {
+      "name": "stats_empty",
+      "value": "No tasks yet — sync or add one from the home page"
+    },
+    {
+      "name": "common_back",
+      "value": "Back"
+    }
+  ]
+}

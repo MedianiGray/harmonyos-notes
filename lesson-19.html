@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>19 · 文案外置：从 153 处硬编码到真进资源索引 | 鸿蒙学习记录</title>
+<meta name="description" content="抽取 145 处中文字面量、试点一页改成 $r 资源、真编译真验 resources.index、再用 lint 抓出漏翻的 5 条清单字符串。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html">18 结构守门</a>
+      <a href="lesson-19.html" aria-current="page">19 文案外置</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>文案外置：从 153 处硬编码到真进资源索引</h1>
+  <p class="lead">上一课的 WARN 摊在桌面上：<code>string.json</code> 十条字符串里五条只给系统清单用，页面文案 153 处全是硬编码中文。这一课不动全局，先把<strong>一条完整闭环打通</strong>——抽取、试点一页、真编译、真验资源进包、再用 lint 抓漏翻。</p>
+
+  <div class="meta">
+    <span class="chip ok">真编译 50.6 s · BUILD SUCCESSFUL</span>
+    <span class="chip ok">resources.index 1,527 → 1,658 B，中英双向命中</span>
+    <span class="chip ok">lint 首跑抓出 5 条漏翻</span>
+  </div>
+
+  <h2 id="extract">一、先量清楚债有多大</h2>
+  <p>抽取器只做一件事：把 <code>.ets</code> 里的中文字面量捞出来，按能否直接资源化分类。跳过注释行，同一文本去重复用同一 key。</p>
+<pre><code>文件 10 个 · 中文出现 145 次 · 去重 135 条
+分类：static 110 · concat 35
+
+各页出现次数：index 38 · reminderpage 35 · sessionspage 29
+             loginpage 24 · detailpage 8 · statspage 6 · widgetcard 3</code></pre>
+  <p>关键分野在 <code>concat</code> 那 35 处：<code>'已完成 ' + n + ' / ' + m + ' 节'</code> 这种拼接，<strong>Resource 不能做字符串加法</strong>，只能走占位符格式化。<code>static</code> 的 110 处才是可以直接 <code>$r</code> 的。</p>
+
+  <h2 id="pilot">二、试点：把统计页改干净</h2>
+  <p>选最小的 <code>StatsPage</code>（6 处中文）做试点，因为它同时包含两类：4 处纯静态、2 处带变量。资源落地 5 个 key：</p>
+  <table>
+    <tr><th>key</th><th>base</th><th>en_US</th></tr>
+    <tr><td>stats_title</td><td>学习统计</td><td>Study stats</td></tr>
+    <tr><td>stats_section</td><td>按章节</td><td>By chapter</td></tr>
+    <tr><td>stats_done</td><td>已完成 %d / %d 节</td><td>%d of %d lessons done</td></tr>
+    <tr><td>stats_empty</td><td>还没有任务，先去首页同步或新建一条</td><td>No tasks yet — sync or add one from the home page</td></tr>
+    <tr><td>common_back</td><td>返回</td><td>Back</td></tr>
+  </table>
+  <p>代码侧：<code>Text('已完成 ' + a + ' / ' + b + ' 节')</code> 变成 <code>Text($r('app.string.stats_done', a, b))</code>，占位符按参数顺序填。<strong>纯数字与符号的拼接保留不动</strong>——<code>s.done + ' / ' + s.total</code> 没有语言成分，资源化只是徒增一层。</p>
+
+  <h2 id="proof">三、真编译，再验资源真进包</h2>
+  <p>编译两次：第一次只加 base 五条 + en_US 五条，<code>BUILD SUCCESSFUL in 51 s 249 ms</code>，HAP 从 <strong>3,620,338</strong> 涨到 <strong>3,621,014</strong>（+676 B）。</p>
+  <p>但「编译过」不能证明资源可用，所以解包看索引：</p>
+<pre><code>resources.index 1,658 bytes
+  stats_title   命中      学习统计   命中
+  stats_done    命中      Study stats 命中
+  common_back   命中      Study Log   命中</code></pre>
+  <p>五个新 key、中文原文、英文译文<strong>全在 resources.index 里</strong>，而 <code>resources/</code> 目录下只有 base 的 media/profile——说明多语言字符串被并进了二进制索引，运行时按系统语言查表。这才是「资源真的进包了」。</p>
+
+  <h2 id="lint">四、lint 一跑，抓出真漏翻</h2>
+  <p>资源一致性守门做五件事：base 内重名、各语言 key 集合与 base 是否一致、占位符签名是否一致、代码 <code>$r</code> 引用的 key 是否存在、有没有死资源。</p>
+  <p>第一次跑就报红：</p>
+<pre><code>FAIL  en_US 缺少 key → module_desc / EntryAbility_desc / EntryAbility_label
+                      / EntryFormAbility_label / EntryFormAbility_desc</code></pre>
+  <p><strong>这是真漏翻，不是脚本挑刺</strong>：系统清单里应用名、桌面图标名、卡片名走 <code>$string</code>，只补了页面文案却没补这五条，英文系统下应用名仍是"学习打卡"。补齐后重跑：</p>
+<pre><code>PASS  en_US 与 base key/占位符全一致（10 条）
+PASS  代码引用 5 个 string key 全部存在
+PASS  无死资源
+0 FAIL · 0 WARN</code></pre>
+  <p>再编译一次，<code>BUILD SUCCESSFUL in 50 s 654 ms</code>，HAP <strong>3,621,145</strong>（+807 B 对基线），索引 <strong>1,658 B</strong>。<code>Study Log</code> 也进了索引。</p>
+
+  <h2 id="neg">五、守门器的反向验证</h2>
+  <p>四条注入，跑在临时副本：</p>
+  <table>
+    <tr><th>注入</th><th>预期</th><th>实测</th></tr>
+    <tr><td>en_US 删掉 <code>common_back</code></td><td>缺少 key</td><td>抓到</td></tr>
+    <tr><td><code>stats_done</code> 英文改成只剩一个 %d</td><td>占位符不匹配</td><td>抓到</td></tr>
+    <tr><td>代码引用 <code>stats_sections</code>（不存在）</td><td>引用不存在的 key</td><td>抓到</td></tr>
+    <tr><td>base 里重复 <code>common_back</code></td><td>重名</td><td>抓到</td></tr>
+  </table>
+  <p><strong>5 PASS · 0 FAIL</strong>（含干净副本对照组）。</p>
+
+  <h2 id="bug">六、顺手修掉上一课自己的 bug</h2>
+  <p>跑结构快照时输出「30 处需确认的变动」，可这轮只改了文案、没动结构，30 这个数字很可疑。查下去是上一课留下的<strong>无花括号 <code>else if</code></strong>：</p>
+<pre><code>else if (c[key] &gt; b[key]) wor(...); driftWarn++;   // driftWarn++ 无条件执行</code></pre>
+  <p>于是「6 页 × 5 项计数」=30 次虚报，WARN 计数却还是 0。补上花括号后重跑：<strong>0 处变动</strong>——正好证明结构快照只盯结构，不会因为换文案乱报警。</p>
+
+  <h2 id="limit">七、边界与下一步</h2>
+  <ul>
+    <li><strong>只剩一页</strong>：153 处硬编码中文仍在，index 38 处、reminderpage 35 处是下一批。</li>
+    <li><strong>concat 35 处需要方案</strong>：占位符格式化已在小样本验证，但带分支、带复数、带列表拼接的场合要逐条改，不能一把替换。</li>
+    <li><strong>运行时没验</strong>：<code>%d</code> 实际渲染、语言切换后是否即时生效、<code>%%</code> 转义行为，都需要真机或模拟器；本轮只到「编译过 + 索引里有」。</li>
+    <li><strong>tsc 通道同步通过</strong>（error=0 warning=0），说明 <code>$r</code> 在声明级校验里也是合法调用。</li>
+  </ul>
+
+  <p class="footer-note">工具：<code>tools/i18n/extract.mjs</code>（抽取分类，产 <code>candidates.json</code>）、<code>tools/i18n/lint.mjs</code>（五项一致性）、<code>tools/i18n/neg-test.mjs</code>（四条注入）。克隆后 <code>node tools/i18n/lint.mjs</code> 直接跑。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
