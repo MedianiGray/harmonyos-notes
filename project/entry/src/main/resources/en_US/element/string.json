@@ -10,7 +10,7 @@
     },
     {
       "name": "stats_done",
-      "value": "%d of %d lessons done"
+      "value": "%d of %d lesson(s) done"
     },
     {
       "name": "stats_empty",
@@ -462,15 +462,15 @@
     },
     {
       "name": "idx_synced_agc",
-      "value": "AGC %d lessons, %d of %d done"
+      "value": "AGC %d lesson(s), %d of %d done"
     },
     {
       "name": "idx_synced_cloud",
-      "value": "Self-hosted cloud %d lessons, %d of %d done"
+      "value": "Self-hosted cloud %d lesson(s), %d of %d done"
     },
     {
       "name": "idx_offline_cache",
-      "value": "Cloud unreachable — using the offline list (%d lessons, cached %s)"
+      "value": "Cloud unreachable — using the offline list (%d lesson(s), cached %s)"
     },
     {
       "name": "idx_err_cloud",

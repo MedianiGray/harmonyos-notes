@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>26 · 不用真机也能审：一份摊开的纸面稿和两个坏掉的守门 | 鸿蒙学习记录</title>
+<meta name="description" content="上一课说「要等真机」，这一课证明不必：用等价格式化渲染出真实句子，抓出英文单复数语病；顺带发现占位符守门自己统计错了，报 FAIL 却显示 0 FAIL。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html">18 结构守门</a>
+      <a href="lesson-19.html">19 文案外置</a>
+      <a href="lesson-20.html">20 卡片链路</a>
+      <a href="lesson-21.html">21 多设备合并</a>
+      <a href="lesson-22.html">22 故障演练</a>
+      <a href="lesson-23.html">23 弱网兜底</a>
+      <a href="lesson-24.html">24 守门漂移</a>
+      <a href="lesson-25.html">25 运行时文案</a>
+      <a href="lesson-26.html" aria-current="page">26 纸面审稿</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>不用真机也能审：一份摊开的纸面稿和两个坏掉的守门</h1>
+  <p class="lead">上一课结尾写了「这两条要等真机」。这句话经不起追问：<strong>格式化对不对、句子读不通，都不需要设备</strong>——只有像素和系统状态才需要。这一课把该在纸面上做的全部做掉，顺手逮到两个自己坏掉的守门。</p>
+
+  <div class="meta">
+    <span class="chip ok">占位符对账 121 处全过</span>
+    <span class="chip ok">抓出 4 条英文语病</span>
+    <span class="chip ok">单行控件最宽 250 px · 余量约 78 px</span>
+  </div>
+
+  <h2 id="wrong">一、先承认那句判断是错的</h2>
+  <p>「等真机」混掉了两类不同的事：</p>
+  <ul>
+    <li><strong>文案本身对不对</strong>——占位符数量、语序、单复数、会不会把 <code>%d</code> 原样露给用户。这些是<strong>静态可判</strong>的，纸面上就能查。</li>
+    <li><strong>设备上表现如何</strong>——字体度量、真实截断、系统语言热切换、系统代理通知用什么语言。这些才是真机的事。</li>
+  </ul>
+  <p>前一类没做，就等于拿「没设备」当了挡箭牌。</p>
+
+  <h2 id="broken">二、先修坏掉的守门：报 FAIL 却说 0 FAIL</h2>
+  <p>项目里本来就有 <code>tools/i18n/args-check.mjs</code>（比对资源占位符数与调用点实参数）。跑一遍输出很怪：</p>
+<pre><code>FAIL  SessionsPage.ets → sess_ago_day  trArgs 后没找到参数数组  have=null want=1
+FAIL  SessionsPage.ets → sess_count    trArgs 后没找到参数数组  have=null want=1
+...
+97 PASS · 0 FAIL（对账 97 个调用点）</code></pre>
+  <p>四行 FAIL 挂在上面，最后一行却宣布 0 FAIL。<strong>守门自己算错了</strong>，两个原因：</p>
+  <ul>
+    <li><code>parseRCall</code> 返回的结束位置停在右括号<strong>上</strong>而不是之后，于是「<code>, [参数数组]</code>」永远读不到——所有 <code>trArgs</code> 调用一律 <code>have=null</code>。</li>
+    <li>这条分支只 <code>push</code> 进明细、<strong>没有 <code>fail++</code></strong>，所以计数永远是 0。</li>
+  </ul>
+  <p>两处都修（结束位置 <code>i + 1</code>、该分支补计数），重跑：</p>
+<pre><code>PASS  所有调用点参数数与占位符数一致
+121 PASS · 0 FAIL（对账 121 个调用点 · 资源 124 条）</code></pre>
+  <p>顺带说明一件事：这工具过去每次「97 PASS」都掩护着 4 个从未被核对的 <code>trArgs</code> 调用点。修完之后调用点从 97 变成 121——<strong>之前根本没数到</strong>。</p>
+
+  <h2 id="render">三、把句子渲染出来：等价格式化</p>
+  <p>系统的 <code>getStringSync</code> 在 Node 里跑不了，但它的语义是确定的：<code>%d</code> 取整、<code>%s</code> 转串、按出现顺序替换。写一个同语义替身，把 124 条资源里 27 条带占位符的模板渲染成真句子：</p>
+<pre><code>rem_tip_registered  1, 2  已登记 #1，约 2 小时后触发
+                          Registered #1, fires in about 2 h
+sess_active_with_ip abc,abc  abc · abc活跃
+                          abc · active abc
+idx_item_meta       abc, 2  abc · 2 分钟  /  abc · 2 min
+idx_merge_suffix    1       （合并本地 +1）  /   (merged 1 local)</code></pre>
+  <p>这一步的价值在<strong>语序</strong>：中文「已登记 #5，约 3 小时后触发」的编号在前、时延在后，英文 <code>Registered #%d, fires in about %d h</code> 保持同样顺序；<code>通知权限：%s</code> 对 <code>Notification permission: %s</code> 也一致。这是拼字符串永远做不到的对齐。</p>
+
+  <h2 id="plural">四、一眼看出来的真语病</h2>
+  <p>渲染完念一遍就发现问题：</p>
+<pre><code>AGC 1 lessons, 2 of 3 done          ← 应为 lesson
+1 of 2 lessons done                 ← 同上
+(%d lessons, cached abc)            ← 同上
+1 device(s) / 1 session(s)          ← 已是 (s) 写法，正确</code></pre>
+  <p>4 条 <code>lessons</code> 在 <code>1</code> 的时候是错的。改了 4 条英文（<code>lesson(s)</code>），重渲染后<strong>零残留占位符</strong>、单复数不再出错。</p>
+  <p>更专业的路是 ArkTS 的 plurals 资源（<code>one</code>/<code>other</code> 分离），但那要新增资源类型、要重新验编译与取值为，本轮先选成本最低的 <code>(s)</code> 写法——<strong>不够漂亮，但不错</strong>，写进边界。</p>
+
+  <h2 id="width">五、宽度：纸面算一笔账</h2>
+  <p>第二条「英文变长会不会截断」，也不需要真机——<strong>算宽度</strong>。规则：CJK 一字记 1.0 em，ASCII 字母记 0.52 em，再乘该控件字号，加上按钮左右内边距（按 16+16 估）：</p>
+<pre><code>资源 124 条 · 界面引用 112 处
+单行控件（Button / placeholder / ModeChip / Search）估算 px 最大 = 250
+可用宽度 ≈ 360 dp − 32 dp 内边距 = 328 dp
+余量 ≈ 78 px → 零预警</code></pre>
+  <p>这条判定里有个必须写死的例外：<code>.title()</code> 是导航栏标题，宽度是整屏，用同一套阈值会把「打卡提醒 → Check-in reminder」（8.58 em）误报成风险。<strong>假预警比不预警更坏</strong>，因为它会训练人忽略黄灯。</p>
+  <p>多行 <code>Text</code> 不参与判定（会换行）；最长的注销警告 1087 px 按 328 宽约折 3.3 行，可读。整份稿子输出成 <code>tools/ui-text/ui-text.md</code>：每页一张中英对照表，带 key、宽度、比值、估算 px、单行标记。</p>
+
+  <h2 id="neg">六、这两个工具也会被反证</h2>
+  <p>新增的工具同样要能被抓坏，5 条：</p>
+<pre><code>PASS  基线与真源一致且零预警
+PASS  超长按钮被预警          （英文拉到 47 字符）
+PASS  预警点名到控件
+PASS  导航栏长标题不误报      （验证 .title 例外真的生效）
+PASS  缺资源时只跳过不崩      （删掉一条资源，工具不炸）</code></pre>
+  <p>第 3 条是这一课最想说的一点：<strong>排除规则必须自己被验</strong>，否则「不误报」的目标靠一句“我觉得不会”就成立了。</p>
+
+  <h2 id="rest">七、真正还需要真机的，只剩这些</h2>
+  <ul>
+    <li><strong>字体与像素</strong>：em 估算是 <code>0.52</code> 这个经验系数下的粗略值，真字体、字间距、系统缩放都会改结果；250 px 只是「大概率放得下」，不是「一定不折行」。</li>
+    <li><strong>系统语言热切换</strong>：改语言后 <code>@State</code> 里已取好串的 <code>tip</code> 不会自动重取，界面会出现中英混排——这是真机才能看到的时序问题，也是本应用目前真实存在的短板。</li>
+    <li><strong>系统代理通知</strong>：提醒标题/正文现在从资源取，但代理提醒由系统托管，语言跟随系统还是跟随应用、改语言后是否重排，未验。</li>
+    <li><strong><code>getStringSync</code> 设备行为</strong>：本轮只证「调用合法、模板正确、句子通顺」，没证设备上的格式化实现与异常路径。</li>
+  </ul>
+  <p>换句话说：<strong>把「文案对不对」从「等真机」清单里删掉了</strong>，剩下的四条确实是设备状态依赖。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
