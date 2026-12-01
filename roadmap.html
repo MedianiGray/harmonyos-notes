@@ -68,7 +68,7 @@
       <td><strong>L4 工程与发布</strong></td>
       <td>HAP/HAR/HSP 多模块、product 与 target、签名四步、测试（单测/UI 测试）、性能分析、上架材料</td>
       <td>把公共层抽成 HAR，主包只留页面；签名包验签通过；跑一次性能采样（抽模块不等于减包）</td>
-      <td>◐ 真编译、签名、<strong>HAR 多模块</strong>有；测试、性能、上架无</td>
+      <td>◐ 真编译、签名、<strong>HAR 多模块</strong>、<strong>性能度量</strong>、<strong>上架前自检</strong>有；测试、正式上架无</td>
     </tr>
     <tr>
       <td><strong>L5 生态专题</strong></td>
@@ -101,7 +101,8 @@
     <tr><td>1</td><td>RDB 与迁移 ✅</td><td>进度从 JSON 搬进关系库，带 v1→v2 迁移</td><td>旧数据升级后不丢；事务回滚可测（7 条 SQL 断言 PASS）</td></tr>
     <tr><td>2</td><td>权限 / 通知 / 后台任务</td><td>打卡提醒 + 长任务不被打断</td><td>拒绝权限有降级路径；后台任务有超时处理</td></tr>
     <tr><td>3</td><td>HAR 多模块 ✅</td><td>把 <code>common</code> 抽成 HAR，主包只留页面</td><td>页面只依赖桶文件；HAR 记录 1.0.0（实测包体 +2 KB，减包不是目标）</td></tr>
-    <tr><td>4</td><td>测试与性能</td><td><code>ohosTest</code> 单测 + 一次 Profiler 采样</td><td>测试能跑绿；能指出一处卡顿的成因</td></tr>
+    <tr><td>4</td><td>测试与性能</td><td><code>ohosTest</code> 单测 + 一次 Profiler 采样（性能度量已做，见第 11 课）</td><td>测试能跑绿；能指出一处卡顿的成因</td></tr>
+    <tr><td>5</td><td>上架前一公里</td><td>自检 14 项 + 装机三步 + 错误码分层（第 12 课，已做）</td><td>脚本跑绿；真机上装一次</td></tr>
     <tr><td>5</td><td>卡片进阶</td><td>动态卡片 + 定时刷新</td><td>刷新节流生效；离线有兜底数据</td></tr>
     <tr><td>6</td><td>AGC 真跑</td><td>换 <code>agconnect-services.json</code> 后三条链路照旧</td><td>只改地址与凭据，界面行为不变</td></tr>
   </table>
