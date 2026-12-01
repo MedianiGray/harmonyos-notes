@@ -1,0 +1,6 @@
+# 云服务本地生成物：私钥、数据库、对象、调试证书私钥，一律不进仓库
+cloud/keys/
+cloud/tls/*.key
+cloud/tls/*.csr
+cloud/data.json
+cloud/blobs/

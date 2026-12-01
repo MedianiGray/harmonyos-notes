@@ -38,8 +38,11 @@ export interface ToggleResp {
   updatedAt: number;
 }
 
-// 预览器/模拟器里 10.0.2.2 指向宿主机；真机换局域网 IP 或域名
-const BASE: string = 'http://10.0.2.2:8787';
+// HTTPS：服务端用自签 CA 签的证书，客户端只信这一张（证书固定）。真机换局域网 IP
+const BASE: string = 'https://10.0.2.2:8443';
+
+// 固定的本地 CA（公钥证书，不是秘密）。caData 直接吃 PEM，不需要往 rawfile 塞证书再找路径
+const CA_PEM: string = '-----BEGIN CERTIFICATE-----\nMIIDdzCCAl+gAwIBAgIUTkg7hYwBDWxe0V5KQifTSiHWkgkwDQYJKoZIhvcNAQEL\nBQAwQzEeMBwGA1UEAwwVSGFybW9ueUxlYXJuIExvY2FsIENBMRQwEgYDVQQKDAtN\nZWRpYW5pZ3JheTELMAkGA1UEBhMCQ04wHhcNMjYxMjAxMDEzNTMwWhcNMzYxMTI4\nMDEzNTMwWjBDMR4wHAYDVQQDDBVIYXJtb255TGVhcm4gTG9jYWwgQ0ExFDASBgNV\nBAoMC01lZGlhbmlncmF5MQswCQYDVQQGEwJDTjCCASIwDQYJKoZIhvcNAQEBBQAD\nggEPADCCAQoCggEBAK08V2EtMeWm53Cm/PTZPV1UAlNlcDzFnwxGooj11Z8El8uZ\nP8OH3r0jOKkdNsNf8LVXYC0sl8DHP0o3L3eFyOcSsXG4LKm/p+icZwp1vO6snJzx\nbDR35LLRmEoTFPvY41fLr9AYTrjACpFmUq3ZMuvjY24a4rTRdf+fbd9ebTVDTN3F\n7SAnNEXOhIG5M1/eykS2OmmfPVEWxooZ100zsQDQlcer/ctlZaSQhBv0Oc3sT3v7\nETHQBob7/Ef4ovlV7XnkNxH2kC6BYwwWBV80lgWyJTlzLuIZg0Pl5UieLbmGrytz\npjb7jLcmY9sUmSUj3ozaRirC5iWS+vlUGD2cQ98CAwEAAaNjMGEwHQYDVR0OBBYE\nFNqGtL5uMsDZsMPGVNonblk7lBFVMB8GA1UdIwQYMBaAFNqGtL5uMsDZsMPGVNon\nblk7lBFVMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMA0GCSqGSIb3\nDQEBCwUAA4IBAQBj7bW3JgYO8TPsBySdlgD8U8c8jRCEwaNWQcb0Pe6yhjDvappA\nW+X/QiM/y8+/Y9BXg23uM9HyCT/FmllRtSzaGaqnic6RFy00QWzKkxLoQgj2/uVf\nlZyY8CQZIDCUSeLWm+AHg2o0tZLM12PcBuBRTE9GncivvT8y9KAsGQK6Mrzgi1W/\nLxytkwV+nstqG3RI8VgVp14L5lEoEiXNpw0cHCnYrRJ0kCnjUs3zsrITksYZUCr2\npy8QOgqu//5sgxXT/WgdHz/qwQL2I3EVYLgCTtem4eae8JVuHSsuxOA/meQyTVR+\nSYNgsL07eaEvFA3vkscLliNV5hdCSms8eaA3\n-----END CERTIFICATE-----';
 // 账号密码只用于换 token。演示期写常量，真实项目由登录页输入或走统一认证，不进包
 const ACCOUNT: string = 'qzy';
 const PASSWORD: string = 'harmony2026';
@@ -71,6 +74,8 @@ async function request(path: string, payload: string, bearer: string): Promise<H
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + bearer
       },
+      // 只信这张 CA：换成别的证书（含公网 CA 签的）都会握手失败
+      caData: CA_PEM,
       extraData: payload
     });
     const r: HttpResult = { code: resp.responseCode, text: resp.result as string };

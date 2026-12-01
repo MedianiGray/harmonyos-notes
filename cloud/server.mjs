@@ -2,6 +2,7 @@
 // 身份层刻意与 AGC 同构：非对称签名的 access/refresh 双 token、会话表、版本号吊销
 // 仍不做生产设计（单进程、JSON 文件、无并发控制、无 HTTPS）
 import { createServer } from 'node:http'
+import { createServer as createTlsServer } from 'node:https'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import crypto from 'node:crypto'
@@ -263,3 +264,12 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(PORT, () => console.log(`cloud listening on :${PORT} kid=${KID}`))
+
+// —— HTTPS：自签 CA 签出的服务端证书，客户端只信这张 CA（证书固定），不买证书也能闭环
+const TLS_PORT = Number(process.env.TLS_PORT || 8443)
+const CERT = join(ROOT, 'tls', 'server.pem')
+const KEY = join(ROOT, 'tls', 'server.key')
+if (existsSync(CERT) && existsSync(KEY)) {
+  createTlsServer({ cert: readFileSync(CERT), key: readFileSync(KEY) }, server.listeners('request')[0])
+    .listen(TLS_PORT, () => console.log(`cloud tls on :${TLS_PORT} (self-signed CA)`))
+}
