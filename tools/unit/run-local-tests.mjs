@@ -144,5 +144,34 @@ eq('auth_gate_inflight_visible', pend.inFlight(), true)
 release(); await p2
 eq('auth_gate_inflight_after_release', pend.inFlight(), false)
 
+// —— 换票失败的分类：服务端病了不能当成用户被判死
+eq('auth_cls_401_revoked', A.classifyAuthFailure(401), 'revoked')
+eq('auth_cls_403_revoked', A.classifyAuthFailure(403), 'revoked')
+eq('auth_cls_500_transient', A.classifyAuthFailure(500), 'transient')
+eq('auth_cls_502_transient', A.classifyAuthFailure(502), 'transient')
+eq('auth_cls_503_transient', A.classifyAuthFailure(503), 'transient')
+eq('auth_cls_404_transient', A.classifyAuthFailure(404), 'transient')
+eq('auth_cls_0_transient', A.classifyAuthFailure(0), 'transient')
+
+// —— 401 后是否要再刷：票已被别人换掉就别白跑一个往返
+eq('auth_401_same_token_refresh', A.shouldRefreshAfter401('t1', 't1'), true)
+eq('auth_401_empty_current_refresh', A.shouldRefreshAfter401('t1', ''), true)
+eq('auth_401_token_changed_skip', A.shouldRefreshAfter401('t1', 't2'), false)
+
+// —— gate.idle()：自己没有刷新任务，但要能等别人的在途刷新落地
+{
+  let done = 0
+  const g = new A.RefreshGate()
+  const running = g.run(() => new Promise((r) => setTimeout(() => { done = 1; r() }, 5)))
+  await g.idle()
+  eq('auth_idle_waits_inflight', done, 1)
+  await running
+  eq('auth_idle_noop_when_empty', g.inFlight(), false)
+  // idle 时无人刷新：立刻返回，不该卡住
+  const t0 = Date.now()
+  await g.idle()
+  eq('auth_idle_returns_immediately', Date.now() - t0 < 50, true)
+}
+
 console.log(`\n${pass} PASS · ${fail} FAIL（源：${LOGIC_DIR}）`)
 process.exit(fail ? 1 : 0)

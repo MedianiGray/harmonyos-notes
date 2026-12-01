@@ -1,6 +1,6 @@
 import { http } from '@kit.NetworkKit';
 import { mergeDoneIds, needsResend, MergeResult } from '../logic/ProgressMerge';
-import { RefreshGate, needsRefresh } from '../logic/AuthFlow';
+import { RefreshGate, needsRefresh, classifyAuthFailure, shouldRefreshAfter401, AuthFailKind } from '../logic/AuthFlow';
 
 // 自建云的客户端。真实 AGC 把这里换成 CloudFoundation Kit（cloudFunction / cloudDB / cloudStorage），
 // 调用形态一致：一次请求 → 结构化返回 → 失败有明确错误码。鉴权那层 AGC 由 SDK 托管，本文件可整段删。
@@ -214,16 +214,24 @@ export async function changePassword(oldPassword: string, newPassword: string): 
 // 因此绝不能让两个请求同时刷：后来者会被 401 踢成「已吊销」——用 gate 串成一次。
 const gate: RefreshGate = new RefreshGate();
 
+// 唯一的"判死"入口：清凭证 + 置 revoked，谁也别各写一遍
+function refuseSession(): Error {
+  clearAuth();
+  revoked = true;
+  return new Error('会话已被吊销，请重新登录');
+}
+
 async function refreshPair(): Promise<void> {
   if (refresh === '') {
     throw new Error('未登录');
   }
   const r: HttpResult = await request('/auth/refresh', '{"refresh":"' + refresh + '"}', '');
   if (r.code !== http.ResponseCode.OK) {
-    // 这一支就是"被吊销"：不自动重登，把状态亮出来让用户重新登录
-    clearAuth();
-    revoked = true;
-    throw new Error('会话已被吊销，请重新登录');
+    // 只有服务端明确说「票不认」才判死；502/503 是它自己病了，清掉凭证等于替它惩罚用户
+    if (classifyAuthFailure(r.code) === AuthFailKind.Revoked) {
+      throw refuseSession();
+    }
+    throw new Error('续签暂时失败（' + r.code + '），稍后重试');
   }
   applyPair(JSON.parse(r.text) as TokenPair);
 }
@@ -244,18 +252,24 @@ async function ensureAccess(): Promise<string> {
   return access;
 }
 
-async function call(path: string, body: string, retried: boolean): Promise<string> {
+async function call(path: string, body: string, retried: boolean, sentAccess?: string): Promise<string> {
   const bearer: string = await ensureAccess();
+  const sent: string = sentAccess !== undefined ? sentAccess : bearer;
   const r: HttpResult = await request(path, body, bearer);
   const text: string = r.text;
   if (r.code === http.ResponseCode.UNAUTHORIZED) {
     if (retried) {
-      clearAuth();
-      throw new Error('鉴权失败，请重新登录');
+      // 换了新票还是 401，才是"这个会话真的不行"；走统一点，别只清凭证不置标记
+      throw refuseSession();
     }
-    // 只重试一次：refresh 失败即"被吊销"，不再偷偷重登
-    await gate.run(refreshPair);
-    return await call(path, body, true);
+    // 只重试一次。若票已被别人换掉，直接拿新票重试，省一个往返
+    if (shouldRefreshAfter401(sent, access)) {
+      await gate.run(refreshPair);
+    } else {
+      // 票已被别人换掉：等它换完再重试，否则拿的可能还是那张旧票
+      await gate.idle();
+    }
+    return await call(path, body, true, access);
   }
   if (r.code !== http.ResponseCode.OK) {
     throw new Error('云函数返回 ' + r.code + '：' + text);

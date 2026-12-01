@@ -1,6 +1,7 @@
 // 客户端鉴权流的时钟推进仿真：不靠真机，把 CloudClient 的续签与 401 重试在 Node 里跑一遍。
 // 服务端按真实语义建模：refresh 用过即作废（jti 轮换），access 到期即 401。
-// 用法：node verify-src/tools/cloud-client-sim/sim.mjs [--legacy]
+// 判据与 libcommon 的 AuthFlow.ets 同口径（纯函数本身另有单测 10 条）。
+// 用法：node tools/cloud-client-sim/sim.mjs [--legacy]
 const LEGACY = process.argv.includes('--legacy')
 const MARGIN = 60000
 const TTL = 15 * 60 * 1000
@@ -11,12 +12,15 @@ const check = (n, c, d = '') => { if (c) { pass++; console.log('PASS  ' + n) } e
 
 let now = 1796000000000
 
+const classify = (code) => (code === 401 || code === 403 ? 'revoked' : 'transient')
+
 const mkServer = () => {
   const access = new Map()   // token -> exp
   const refresh = new Map()  // token -> { used }
   const s = {
     refreshCalls: 0,
     rejectAll: false,
+    refreshFail: 0, // 非 0 时 refresh 返回这个状态码，模拟 502/503
     seq: 0,
     login() {
       s.seq += 1
@@ -27,6 +31,7 @@ const mkServer = () => {
     },
     rotate(rt) {
       s.refreshCalls += 1
+      if (s.refreshFail) return { code: s.refreshFail }
       const rec = refresh.get(rt)
       if (!rec || rec.used) return { code: 401 }
       rec.used = true // 轮换：旧的立刻作废
@@ -54,8 +59,16 @@ const mkClient = (srv, gate) => {
     stats.refreshes += 1
     await sleep(2) // 真实 refresh 有一次网络往返；没有这个 await，并发根本交错不起来
     const r = srv.rotate(st.refresh)
-    if (r.code !== 200) { st.access = ''; st.refresh = ''; st.revoked = true; throw new Error('会话已被吊销，请重新登录') }
-    st.access = r.pair.access; st.refresh = r.pair.refresh; st.exp = r.pair.exp; st.revoked = false
+    if (r.code === 200) {
+      st.access = r.pair.access; st.refresh = r.pair.refresh; st.exp = r.pair.exp; st.revoked = false
+      return
+    }
+    // 只有 401/403 才判死；5xx 保留凭证，让调用方稍后重试
+    if (classify(r.code) === 'revoked') {
+      st.access = ''; st.refresh = ''; st.exp = 0; st.revoked = true
+      throw new Error('会话已被吊销，请重新登录')
+    }
+    throw new Error('续签暂时失败（' + r.code + '），稍后重试')
   }
 
   const refreshPair = async () => {
@@ -74,14 +87,19 @@ const mkClient = (srv, gate) => {
     return st.access
   }
 
-  const call = async (path, retried = false) => {
+  const call = async (path, retried = false, sentAccess) => {
     const bearer = await ensureAccess() // 吊销/未登录在这里就抛，根本不会发出请求
+    const sent = sentAccess !== undefined ? sentAccess : bearer
     stats.requests += 1
-    await sleep(1) // 让「并发」真的并发
+    await sleep(1)
     if (srv.check(bearer) === 401) {
-      if (retried) { st.access = ''; st.refresh = ''; throw new Error('鉴权失败，请重新登录') }
-      await refreshPair()
-      return call(path, true)
+      if (retried) {
+        st.access = ''; st.refresh = ''; st.exp = 0; st.revoked = true
+        throw new Error('鉴权失败，请重新登录')
+      }
+      const same = st.access === '' || sent === st.access
+      if (same) { await refreshPair() } else if (inflight) { await inflight } // 等别人换完再重试
+      return call(path, true, st.access)
     }
     return 'ok'
   }
@@ -91,6 +109,7 @@ const mkClient = (srv, gate) => {
     state: () => ({ ...st }),
     stats,
     ensureAccess, call,
+    refreshPair,
   }
 }
 
@@ -119,7 +138,7 @@ console.log(`模式：${LEGACY ? '旧（无在途去重）' : '新（RefreshGate
   const rs = await Promise.allSettled([c.call('/fn/lessons'), c.call('/db/progress'), c.call('/fn/lessons')])
   const okN = rs.filter((r) => r.status === 'fulfilled').length
   if (LEGACY) {
-    check('旧行为：并发续签会把用户踢下线（缺陷）', okN < 3 || c.state().revoked, `成功 ${okN}/3, refresh=${srv.refreshCalls}, revoked=${c.state().revoked}`)
+    check('旧行为：并发续签把用户踢下线（缺陷）', okN < 3 || c.state().revoked, `成功 ${okN}/3, refresh=${srv.refreshCalls}, revoked=${c.state().revoked}`)
   } else {
     check('并发过期只续签一次', srv.refreshCalls === 1, 'refresh=' + srv.refreshCalls)
     check('三个请求全部成功、未被踢', okN === 3 && !c.state().revoked, `成功 ${okN}/3, revoked=${c.state().revoked}`)
@@ -158,8 +177,8 @@ console.log(`模式：${LEGACY ? '旧（无在途去重）' : '新（RefreshGate
   const srv = mkServer(), c = mkClient(srv, !LEGACY); c.login()
   now += TTL - 120000
   const realNow = now
-  now -= 5 * 60000        // 客户端所见时间回拨
-  srv.killToken(c.state().access) // 服务端按真实到期判失效
+  now -= 5 * 60000
+  srv.killToken(c.state().access)
   let out = ''
   try { out = await c.call('/db/progress') } catch (e) { out = 'ERR:' + e.message }
   check('时钟回拨不崩、能自愈', out === 'ok', out)
@@ -174,6 +193,43 @@ console.log(`模式：${LEGACY ? '旧（无在途去重）' : '新（RefreshGate
   const before = c.stats.requests
   try { await c.call('/db/progress') } catch {}
   check('吊销后不再发起请求', c.stats.requests === before, `before=${before} after=${c.stats.requests}`)
+}
+
+// 9 服务端自己在生病（502/503）：不许把用户判死
+{
+  const srv = mkServer(), c = mkClient(srv, !LEGACY); c.login()
+  now += TTL - 20000
+  srv.refreshFail = 503
+  let msg = ''
+  try { await c.ensureAccess() } catch (e) { msg = e.message }
+  check('503 报「暂时失败」而非吊销', /暂时失败/.test(msg), msg)
+  check('503 不清凭证、不置 revoked', c.state().refresh !== '' && !c.state().revoked, `refresh=${c.state().refresh}, revoked=${c.state().revoked}`)
+  srv.refreshFail = 0
+  let out = ''
+  try { out = await c.call('/db/progress') } catch (e) { out = 'ERR:' + e.message }
+  check('服务恢复后同一凭证可继续用', out === 'ok', out)
+}
+
+// 10 换了新票仍然 401：这才是真判死，且 revoked 必须置上（旧代码只 clear 不置标记）
+{
+  const srv = mkServer(), c = mkClient(srv, !LEGACY); c.login()
+  srv.rejectAll = true
+  let msg = ''
+  try { await c.call('/db/progress') } catch (e) { msg = e.message }
+  check('二次 401 后清凭证并置 revoked', c.state().access === '' && c.state().revoked, `access='${c.state().access}', revoked=${c.state().revoked}`)
+  check('二次 401 后不再自动重登', /吊销|重新登录/.test(msg), msg)
+}
+
+// 11 两个请求同时 401：只有一个去换票，另一个等它换完再重试
+{
+  const srv = mkServer(), c = mkClient(srv, !LEGACY); c.login()
+  now += TTL - 90000
+  srv.killToken(c.state().access) // 两张都过期，第一次请求必 401
+  const rs = await Promise.allSettled([c.call('/db/progress'), c.call('/fn/lessons')])
+  const okN = rs.filter((r) => r.status === 'fulfilled').length
+  const before = srv.refreshCalls
+  check('同时 401 只换一次票', before === 1, 'refresh=' + before)
+  check('两个请求都成功、未误判吊销', okN === 2 && !c.state().revoked, `成功 ${okN}/2, revoked=${c.state().revoked}`)
 }
 
 console.log(`\n${pass} PASS · ${fail} FAIL`)

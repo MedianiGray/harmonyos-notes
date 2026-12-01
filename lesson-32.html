@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>32 · 一条 502 就让人重输密码 | 鸿蒙学习记录</title>
+<meta name="description" content="续签失败不等于身份被判死；二次 401 不能只清凭证不置标记；票被别人换过时要等它落地。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html" aria-current="page">32</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>一条 502 就让人重输密码</h1>
+  <p class="lead">上一课解决了「同时换票」，但续签失败的处理还是把两件完全不同的事混成一件：服务端明确说「这张票不认」，和服务器自己正忙不过来。前者该踢人，后者不该。</p>
+
+  <div class="meta">
+    <span class="chip ok">仿真 16 条</span>
+    <span class="chip ok">单测 69 条</span>
+    <span class="chip ok">构建 +3,262 B</span>
+  </div>
+
+  <h2>一 惩罚用户的不是他的错</h2>
+  <p>原代码只有一句判断：<code>r.code !== 200</code> 就当吊销。可后端的 502、503、重启间隙的 0，全都会落进这一句——用户什么也没做错，只因为服务端打了个喷嚏，就得重新输密码。</p>
+  <p>改成先分类：<code>classifyAuthFailure()</code>，401/403 判 <code>revoked</code>，其余一律 <code>transient</code>。判死只有一个入口 <code>refuseSession()</code>——清凭证、置 <code>revoked</code>、返回那句话，全文件不再有第二处各写一遍。</p>
+  <p>仿真第 9 条专门造这个场景：续签时让服务端返 503，断言报的是「暂时失败」而不是「已吊销」，且凭证仍在；把 503 撤掉，同一套凭证立刻能继续用。</p>
+
+  <h2>二 只清凭证不置标记</h2>
+  <p>第二个缺陷更隐蔽。<code>call()</code> 的第二次 401 分支写了 <code>clearAuth()</code>，却忘了 <code>revoked = true</code>。结果凭证空了、标记还是 false，<code>isRevoked()</code> 返回假——登录页拿不到「你被踢了」的信号，只当成「未登录」，用户看到的是莫名其妙回到登录框。状态机有两半，改一半等于没改。</p>
+  <p>现在两处都走 <code>refuseSession()</code>。仿真第 10 条断言：二次 401 之后 <code>access</code> 为空<strong>且</strong> <code>revoked</code> 为真。</p>
+
+  <h2>三 票被别人换掉了，还要不要再换</h2>
+  <p>两个请求同时收到 401 时，前一个已经在换票，后一个没必要再换——多换一次不但白走一个往返，还可能把前一个刚拿到的新票再作废一次。判据是 <code>shouldRefreshAfter401(sent, access)</code>：发出时那张票和现在这张不一样，就说明别人换过了。</p>
+  <p>但这里有个坑，第一版仿真就栽了：判出「不用换」之后直接拿当前票重试——可那时别人的刷新还在路上，手里仍是旧票，重试必然再 401，然后被判死。<strong>不换，也得等它落地。</strong>所以 <code>RefreshGate</code> 加了 <code>idle()</code>：有在途就等，没有就立刻返回。</p>
+
+  <h2>四 结果与还没验的</h2>
+  <p>仿真 16 PASS；同一批用例跑 <code>--legacy</code> 是 13 PASS · 2 FAIL，两处缺陷都被复现（并发换两次票、二次 401 标记缺失）。单测 69 条，构建 +3,262 B，声明级类型检查 0/0，快照漂移 48 文件全对。</p>
+  <p>还没验：真机上超时与 5xx 的实际形状（<code>request</code> 抛异常时错误码长什么样，现在只能靠 <code>catch</code> 兜）；退到后台再回来时，<code>Date.now()</code> 的跳变会让 <code>needsRefresh</code> 判错方向——这条要设备上的休眠唤醒才看得见。</p>
+
+  <p class="footer-note">新增：<code>classifyAuthFailure</code>、<code>shouldRefreshAfter401</code>、<code>AuthFailKind</code>、<code>RefreshGate.idle</code>；改动：<code>CloudClient</code> 的 <code>refreshPair</code> 与 <code>call</code> 401 分支统一走 <code>refuseSession()</code>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
