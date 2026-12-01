@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>22 · 故障演练：一份被截断的 data.json 让服务永远起不来 | 鸿蒙学习记录</title>
+<meta name="description" content="六幕故障演练在沙盒里折腾云服务，首跑揪出启动即崩的真缺陷，修复后 12 条断言全 PASS，并在生产上真重启验证。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html">16 接口 mock</a>
+      <a href="lesson-17.html">17 存储 mock</a>
+      <a href="lesson-18.html">18 结构守门</a>
+      <a href="lesson-19.html">19 文案外置</a>
+      <a href="lesson-20.html">20 卡片链路</a>
+      <a href="lesson-21.html">21 多设备合并</a>
+      <a href="lesson-22.html" aria-current="page">22 故障演练</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>故障演练：一份被截断的 data.json 让服务永远起不来</h1>
+  <p class="lead">云服务是唯一真跑的后端，最怕的不是请求出错，是<strong>进程根本起不来</strong>。这一课在沙盒里演六幕故障，首跑就逮住一个：<code>data.json</code> 被截断，服务直接崩，而且没有任何自愈路径。</p>
+
+  <div class="meta">
+    <span class="chip ok">首跑 9 PASS · 3 FAIL（真缺陷）</span>
+    <span class="chip ok">修复后 12 PASS · 0 FAIL</span>
+    <span class="chip ok">生产重启后 7 账号 / 6 用户完好</span>
+  </div>
+
+  <h2 id="how">一、怎么演才不算自欺</h2>
+  <p>三条纪律：<strong>复制到临时目录跑</strong>，用独立端口（18787/18443），绝不碰生产 <code>data.json</code>；每幕都要有断言，不靠人眼看日志；演完就删沙盒，不留下一个脏目录。</p>
+  <p>剧本六幕：基线拉起、数据截断、坏档留证、备份还原、坏备份拒收、证书缺失。</p>
+
+  <h2 id="red">二、第二幕就红了</h2>
+<pre><code>FAIL  损坏：服务仍能起来（不崩循环）  → health=0
+FAIL  损坏：日志说明已恢复           → 日志里只有一行栈
+FAIL  坏档被隔离留证                 → 目录里没有 data.json.bad-*</code></pre>
+  <p>原因简单到不该发生：启动时 <code>JSON.parse(readFileSync(data.json))</code> <strong>没有 try</strong>。文件被截断（磁盘满、断电、rsync 中断）时抛异常，进程立刻退出。</p>
+  <p>更糟的是这个失败会<strong>自我放大</strong>：watch 脚本看到进程没了就拉起，拉起又崩，一分钟几十次重启；日志被同一个栈刷满，真正的第一现场被埋掉；而坏档一直留在原地，永远不会好。用户侧表现是「云端彻底不可用」，且不会自己恢复。</p>
+
+  <h2 id="fix">三、修法：隔离、回退、然后吭一声</h2>
+  <p>启动读库改成三段：</p>
+  <ol>
+    <li><strong>隔离</strong>：解析失败先把坏档重命名成 <code>data.json.bad-&lt;时间戳&gt;</code>，留证不销毁——事后要查它到底坏在哪。</li>
+    <li><strong>回退</strong>：扫 <code>backups/</code> 里最新的 <code>.tgz</code>，用 <code>tar xzf -O data.json</code> 读出内容，解析成功就重建 <code>data.json</code> 并打 <code>recovered</code>。</li>
+    <li><strong>兜底也要吼</strong>：一份可用备份都没有时，允许空库启动，但必须打「账号需重新注册」的告警——宁可服务可用而数据空，也不能无限重启。</li>
+  </ol>
+  <p>顺带把原子写函数提到前面复用（<code>saveRaw</code>，仍是 <code>.tmp</code> → rename，进程被杀不留半个 JSON）。</p>
+
+  <h2 id="green">四、复跑 12 条全绿</h2>
+<pre><code>PASS  基线：/health 200
+PASS  基线：数据可读
+PASS  损坏：服务仍能起来（不崩循环）
+PASS  损坏：日志说明已恢复
+PASS  坏档被隔离留证
+PASS  备份产出成功
+PASS  还原成功
+PASS  还原后数据回到基线
+PASS  坏备份被拒
+PASS  证书缺失：HTTP 仍可用
+PASS  证书缺失：TLS 未监听（不裸奔）
+PASS  证书缺失：HTTPS 拒绝连接</code></pre>
+  <p>其中两条不是本轮新写的能力，但值得单独验：<strong>备份被篡改后还原必须拒绝</strong>（sha256 不符就退出，不把坏档当好的用）；<strong>证书缺失时服务不假装安全</strong>——HTTP 照常，TLS 端口根本不监听，而不是带着假证书裸奔。</p>
+
+  <h2 id="prod">五、在生产上真重启一次</h2>
+  <p>演练过关不算完，得让新代码上线并确认没弄坏数据：</p>
+<pre><code>备份 harmony-cloud-20261201-155344.tgz
+sha256 40e05ee5…9485b1
+kill 旧进程 → 起新进程 → /health 200
+accounts 7 · users 6（数据完好）
+进度合并端到端 14 PASS · 0 FAIL</code></pre>
+  <p>最后那行最关键：<strong>修启动逻辑不能把原有行为改坏</strong>，所以第 21 课那套真服务端 14 条要重跑一遍才算收工。</p>
+
+  <h2 id="limit">六、边界</h2>
+  <ul>
+    <li><strong>只覆盖启动期损坏</strong>：运行中内存库被写坏、并发写覆盖这类问题不在本幕，需要另做一致性校验。</li>
+    <li>回退只认「整份 data.json 可解析」，不做逐条抢救；坏档里的有效账号，回退后只能从 <code>.bad-*</code> 里人工捞。</li>
+    <li>依赖外部 <code>tar</code> 命令；换到没有 tar 的环境要改成内置解包。</li>
+    <li>单进程部署假设：多副本时这份 JSON 换盘会互相覆盖，需换数据库——这条从第 7 课就记着，仍未解决。</li>
+    <li>磁盘写满、权限不足（<code>rename</code> 失败）没真造出来，只在代码里包了 try。</li>
+  </ul>
+
+  <p class="footer-note">新增：<code>cloud/ops/drill.mjs</code>（六幕 12 条）；改动：<code>cloud/server.mjs</code> 的 <code>normalize / recoverFromBackup / load</code>。跑法：<code>node ops/drill.mjs</code>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
