@@ -128,6 +128,30 @@ claims = {"sub":"qzy","exp":now+2h}</code></pre>
   <p>客户端侧对应改动：token 放模块级内存（不落盘、不进包、进程结束即失效），提前 60 秒续签；收到 401 就清缓存、下次自动重签。两处异常处理都补了 <code>catch</code>——<code>createHttp()</code> 也会抛，只写 <code>finally</code> 不写 <code>catch</code> 时类型检查器照样给 <code>TS28040</code>，这一条是它第二次替我抓到的。</p>
   <p>换 AGC 时这一层同样不需要重写：AGC 由平台签发 token，客户端调 <code>cloud.callFunction</code> 时 SDK 自己带凭据，<code>ensureToken()</code> 整段可以删掉。</p>
 
+  <h3>把"谁都能给自己签一个"堵掉</h3>
+  <p>上一版 token 的毛病很直白：<code>POST /auth/token</code> 只认用户名，任何人写个名字就能换到 token——凭证机制有了，身份系统还是空的。第三步补的就是这一层，仍然零外部依赖：</p>
+  <ul>
+    <li><strong>账号库</strong>：口令用 <code>scrypt</code> + 每账号随机盐存哈希，库里没有明文，也没有可逆密文（实测：<code>grep harmony2026 data.json</code> 命中 0 次）。</li>
+    <li><strong>注册要邀请码</strong>：<code>INVITE_CODE</code> 走环境变量，没有码 <code>403</code>，不再是"谁都能开户"。重复注册 <code>409</code>，密码短于 8 位 <code>400</code>。</li>
+    <li><strong>登录要账号 + 密码</strong>：账号不存在与密码错误返回<strong>同一句</strong> <code>bad_credentials</code>，不泄漏"这个号存不存在"。</li>
+    <li><strong>失败锁定</strong>：同账号连错 5 次锁 60 秒，之后连对的密码也进不来，返回 <code>429</code> 带 <code>retryAfterMs</code>。</li>
+    <li><strong>后门已拆</strong>：只传 <code>{"user":"qzy"}</code> 不带密码，<code>401</code>。</li>
+  </ul>
+  <p>实测这一组：</p>
+  <table>
+    <tr><th>动作</th><th>结果</th></tr>
+    <tr><td>无邀请码注册</td><td><code>403 bad_invite</code></td></tr>
+    <tr><td>带邀请码注册 qzy</td><td><code>201 {"user":"qzy","role":"student"}</code></td></tr>
+    <tr><td>重复注册</td><td><code>409 user_exists</code></td></tr>
+    <tr><td>密码 <code>123</code></td><td><code>400 weak_password</code></td></tr>
+    <tr><td>只给用户名换 token</td><td><code>401</code>（后门已拆）</td></tr>
+    <tr><td>密码错</td><td><code>401 bad_credentials</code></td></tr>
+    <tr><td>账号 + 密码正确</td><td><code>200</code>，token 111 字符，claims 含 <code>role</code></td></tr>
+    <tr><td>连错 5 次后用对的密码</td><td><code>429 locked, retryAfterMs≈60s</code></td></tr>
+  </table>
+  <p>客户端对应改成 <code>login(user, password)</code>，并把 401 / 429 分开说人话（"账号或密码不对" / "登录过于频繁"），不再一律"换 token 失败"。</p>
+  <p class="note">诚实的边界：这仍是<strong>本地账号库</strong>，不是真身份源。密码写在客户端常量里是演示的权宜，真实项目由登录页输入或走校园统一认证——但这一步把"零门槛签发"关掉了，剩下的只是"身份从哪来"，不再是"有没有门"。</p>
+
   <h2 id="switch">七、换真 AGC 到底要改几行</h2>
   <p>业务层不动，只换 <code>call()</code> 的实现：</p>
   <table>
@@ -141,7 +165,8 @@ claims = {"sub":"qzy","exp":now+2h}</code></pre>
 
   <h2 id="limit">八、边界（这段别跳过）</h2>
   <ul>
-    <li>token 只是<strong>凭证机制</strong>，不是身份系统：<code>/auth/token</code> 现在只认用户名，谁都能给自己签一个。接真身份源（校园统一认证 / OAuth / 短信）是第 4 步之前必须补的一环。</li>
+    <li>账号库是本地库，不是真身份源：注册门槛是邀请码，管理员发码，注销、改密、多设备登录这些都没做。接校园统一认证 / OAuth 是换 AGC 之前那一环。</li>
+    <li>演示把账号密码写成客户端常量，只为省掉登录页；真实项目必须由登录页输入，包体里不该有密码。</li>
     <li><code>AUTH_SECRET</code> 默认值是写死的 <code>demo-secret-change-me</code>，上线必须用环境变量换掉，且不能进仓库。</li>
     <li>没有 HTTPS，明文传输；只在局域网或调试期用。</li>
     <li>JSON 文件单机写，多人并发会丢更新；要并发就上 SQLite 事务或真数据库。</li>

@@ -1,19 +1,25 @@
 // 极简“云”：云函数 + 云数据库 + 云存储，零第三方依赖，JSON 文件做持久化
 // 只为验证端到端链路，不做生产设计（无并发控制、无备份、无 HTTPS）
 import { createServer } from 'node:http'
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, timingSafeEqual, scryptSync, randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const PORT = Number(process.env.PORT || 8787)
 const AUTH_SECRET = process.env.AUTH_SECRET || 'demo-secret-change-me'
+const INVITE_CODE = process.env.INVITE_CODE || 'harmony-2026'  // 注册门槛：没有邀请码就不发账号
 const TOKEN_TTL = 2 * 60 * 60 * 1000   // 2 小时
 const ROOT = new URL('.', import.meta.url).pathname
 const DB_FILE = join(ROOT, 'data.json')
 const BLOB_DIR = join(ROOT, 'blobs')
 mkdirSync(BLOB_DIR, { recursive: true })
 
-const load = () => existsSync(DB_FILE) ? JSON.parse(readFileSync(DB_FILE, 'utf8')) : { users: {} }
+const load = () => {
+  const db = existsSync(DB_FILE) ? JSON.parse(readFileSync(DB_FILE, 'utf8')) : {}
+  if (!db.users) db.users = {}
+  if (!db.accounts) db.accounts = {}
+  return db
+}
 const save = (db) => writeFileSync(DB_FILE, JSON.stringify(db, null, 2))
 const user = (db, u) => db.users[u] ?? (db.users[u] = { done: [], updatedAt: 0 })
 
@@ -29,9 +35,27 @@ const LESSONS = [
 // —— 鉴权：服务端签发 token，客户端只持有 token，不再共享一把 key
 const b64 = (buf) => Buffer.from(buf).toString('base64url')
 const sign = (payload) => createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url')
-const issue = (uid) => {
-  const body = b64(JSON.stringify({ sub: uid, exp: Date.now() + TOKEN_TTL }))
-  return { token: `${body}.${sign(body)}`, expiresAt: Date.now() + TOKEN_TTL, user: uid }
+const issue = (uid, role) => {
+  const exp = Date.now() + TOKEN_TTL
+  const body = b64(JSON.stringify({ sub: uid, role, exp }))
+  return { token: `${body}.${sign(body)}`, expiresAt: exp, user: uid, role }
+}
+
+// —— 口令存储：scrypt + 每账号随机盐，库里不存明文，也不存可逆密文
+const hashPw = (pw, salt) => scryptSync(pw, salt, 32).toString('base64url')
+const equalPw = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+
+// —— 登录限流：同一账号连续失败 5 次锁 60 秒，防暴力猜
+const fails = new Map()
+const lockedUntil = (uid) => {
+  const r = fails.get(uid)
+  return r && r.until > Date.now() ? r.until : 0
+}
+const noteFail = (uid) => {
+  const r = fails.get(uid) || { count: 0, until: 0 }
+  r.count += 1
+  if (r.count >= 5) { r.until = Date.now() + 60 * 1000; r.count = 0 }
+  fails.set(uid, r)
 }
 // 验签 + 过期，返回 uid；任一不过返回 null
 const verify = (token) => {
@@ -45,7 +69,7 @@ const verify = (token) => {
   let claims
   try { claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) } catch { return null }
   if (!claims || typeof claims.exp !== 'number' || claims.exp < Date.now()) return null
-  return typeof claims.sub === 'string' ? claims.sub : null
+  return typeof claims.sub === 'string' ? { uid: claims.sub, role: claims.role || 'student' } : null
 }
 
 const send = (res, code, body) => {
@@ -65,19 +89,47 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, '')
   if (path === '/health') return send(res, 200, { ok: true, ts: Date.now() })
 
-  // —— 换 token：这是"身份源"的位置。演示版只认用户名，接真身份时换这里（短信/校园统一认证/OAuth）
+  // —— 注册：要邀请码，密码走 scrypt 哈希，账号存库
+  if (path === '/auth/register' && req.method === 'POST') {
+    const body = await readJson(req)
+    const uid = String(body.user || '').trim()
+    const pw = String(body.password || '')
+    if (String(body.invite || '') !== INVITE_CODE) return send(res, 403, { error: 'bad_invite' })
+    if (!/^[a-z0-9_-]{3,24}$/i.test(uid)) return send(res, 400, { error: 'bad_user' })
+    if (pw.length < 8) return send(res, 400, { error: 'weak_password', hint: '至少 8 位' })
+    const db = load()
+    if (db.accounts[uid]) return send(res, 409, { error: 'user_exists' })
+    const salt = randomBytes(16).toString('base64url')
+    db.accounts[uid] = { salt, hash: hashPw(pw, salt), role: 'student', createdAt: Date.now() }
+    save(db)
+    return send(res, 201, { user: uid, role: 'student' })
+  }
+
+  // —— 登录：账号 + 密码换 token。这是"身份源"的位置，接校园统一认证时换这一段
   if (path === '/auth/token' && req.method === 'POST') {
     const body = await readJson(req)
     const uid = String(body.user || '').trim()
-    if (!/^[a-z0-9_-]{3,24}$/i.test(uid)) return send(res, 400, { error: 'bad_user' })
-    return send(res, 200, issue(uid))
+    const pw = String(body.password || '')
+    if (lockedUntil(uid) > Date.now()) {
+      return send(res, 429, { error: 'locked', retryAfterMs: lockedUntil(uid) - Date.now() })
+    }
+    const db = load()
+    const acc = db.accounts[uid]
+    // 账号不存在与密码错误返回同一句，不泄漏"这个账号存不存在"
+    if (!acc || !equalPw(acc.hash, hashPw(pw, acc.salt))) {
+      noteFail(uid)
+      return send(res, 401, { error: 'bad_credentials' })
+    }
+    fails.delete(uid)
+    return send(res, 200, issue(uid, acc.role))
   }
 
   // —— 鉴权：Bearer token，uid 从 token 推出来，不信 query 里的 user
   const auth = req.headers['authorization'] || ''
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
-  const uid = verify(token)
-  if (!uid) return send(res, 401, { error: 'unauthorized', hint: '先 POST /auth/token 取 token' })
+  const who = verify(token)
+  if (!who) return send(res, 401, { error: 'unauthorized', hint: '先 POST /auth/token 取 token' })
+  const uid = who.uid
 
   const db = load()
 

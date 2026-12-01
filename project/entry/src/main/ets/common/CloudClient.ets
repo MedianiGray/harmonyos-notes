@@ -36,15 +36,16 @@ export interface ToggleResp {
 
 // 预览器/模拟器里 10.0.2.2 指向宿主机；真机换成电脑局域网 IP，或换成你的服务端域名
 const BASE: string = 'http://10.0.2.2:8787';
-// 账号名只用于换 token；真实场景这里是校园统一认证 / OAuth 的回调结果
+// 账号密码只用于换 token。演示期写常量，真实项目应由登录页输入、或走校园统一认证，不进包
 const ACCOUNT: string = 'qzy';
+const PASSWORD: string = 'harmony2026';
 
 // token 放模块级内存：不落盘、不进包，进程结束即失效；真实项目里由平台 SDK 托管
 let token: string = '';
 let tokenUser: string = '';
 let tokenExp: number = 0;
 
-async function login(user: string): Promise<string> {
+async function login(user: string, password: string): Promise<string> {
   let req: http.HttpRequest | null = null;
   try {
     req = http.createHttp();
@@ -54,10 +55,16 @@ async function login(user: string): Promise<string> {
       connectTimeout: 8000,
       readTimeout: 8000,
       header: { 'Content-Type': 'application/json' },
-      extraData: '{"user":"' + user + '"}'
+      extraData: '{"user":"' + user + '","password":"' + password + '"}'
     });
+    if (resp.responseCode === http.ResponseCode.UNAUTHORIZED) {
+      throw new Error('账号或密码不对');
+    }
+    if (resp.responseCode === 429) {
+      throw new Error('登录过于频繁，请稍后再试');
+    }
     if (resp.responseCode !== http.ResponseCode.OK) {
-      throw new Error('换 token 失败：' + resp.responseCode);
+      throw new Error('登录失败：' + resp.responseCode);
     }
     const text: string = resp.result as string;
     const data: TokenResp = JSON.parse(text) as TokenResp;
@@ -75,16 +82,16 @@ async function login(user: string): Promise<string> {
 }
 
 // 提前 60 秒续签，避免"请求发出去了 token 刚好过期"
-async function ensureToken(user: string): Promise<string> {
+async function ensureToken(user: string, password: string): Promise<string> {
   const now: number = Date.now();
   if (token !== '' && tokenUser === user && tokenExp - 60000 > now) {
     return token;
   }
-  return await login(user);
+  return await login(user, password);
 }
 
 async function call(path: string, method: http.RequestMethod, body: string): Promise<string> {
-  const bearer: string = await ensureToken(ACCOUNT);
+  const bearer: string = await ensureToken(ACCOUNT, PASSWORD);
   // createHttp 也会抛，放进 try 外会跳过 finally 的销毁
   let req: http.HttpRequest | null = null;
   try {
