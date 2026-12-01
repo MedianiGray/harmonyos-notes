@@ -21,7 +21,7 @@
 index.html            目录页
 lesson-1..6.html      六课正文
 tools/arkts-verify/   类型检查工具（拉 SDK / 降级 / 跑 tsc / 反证自测）
-project/              能真打出 HAP 的工程（fetch-toolchain.sh + build.sh + artifact/）
+project/              能真打出 HAP 的工程（fetch-toolchain.sh + build.sh + artifact/，含服务卡片）
 source/               ArkTS 源码与配置片段（按工程路径对应）
 assets/style.css      样式
 ```
@@ -34,6 +34,7 @@ assets/style.css      样式
 - [ ] 安装 DevEco Studio（本机未装）
 - [x] 代码类型检查（官方 SDK 声明级，0 error 0 warning，见第 6 课）
 - [x] hvigor 打出 HAP（`project/`，`assembleHap` BUILD SUCCESSFUL，产物 unsigned）
+- [x] 第 4 课服务卡片编入同一模块（`EntryFormAbility` + `form_config.json`，HAP 180 KB）
 - [ ] 签名（需 AGC 证书）与真机安装
 - [ ] 真机跑通第 3 课验收 2、5 条
 - [ ] 第 4 课卡片真机验收

@@ -1,0 +1,20 @@
+{
+  "forms": [
+    {
+      "name": "studyWidget",
+      "displayName": "学习打卡",
+      "description": "显示今日任务完成进度",
+      "src": "./ets/widget/pages/WidgetCard.ets",
+      "uiSyntax": "arkts",
+      "isDefault": true,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "2*2",
+      "supportDimensions": [
+        "2*2"
+      ],
+      "isDynamic": true,
+      "renderingMode": "fullColor"
+    }
+  ]
+}

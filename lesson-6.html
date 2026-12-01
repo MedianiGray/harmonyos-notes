@@ -131,6 +131,10 @@ SDK=./sdk/ets SRC=../../source ./run.sh         # 结果写 tsc-report.txt
     </tbody>
   </table>
   <p>还有一条真代码问题：<code class="inline">ArkTS:WARN Index.ets:58 'getContext' has been deprecated</code>。改成 <code class="inline">this.getUIContext().getHostContext() as common.UIAbilityContext</code> 后重跑，警告清零。这是第 3 课留下的写法，属于“只有真编译器才会告诉你”的那类问题。</p>
+  <p>紧接着把第 4 课的服务卡片也搬进了同一个 <code class="inline">entry</code> 模块：<code class="inline">module.json5</code> 里加 <code class="inline">extensionAbilities</code>（<code class="inline">type: "form"</code>、<code class="inline">metadata</code> 指向 <code class="inline">$profile:form_config</code>），<code class="inline">form_config.json</code> 的 <code class="inline">src</code> 指向 <code class="inline">./ets/widget/pages/WidgetCard.ets</code>。真编译器立刻给出一条类型警告：</p>
+  <pre><code>'@Entry' should have a parameter, like '@Entry (storage)'.</code></pre>
+  <p>原因是卡片里的 <code class="inline">@LocalStorageProp('doneText')</code> 必须有宿主存储，光写 <code class="inline">@Entry</code> 挂不上。改成在模块作用域先建一个 <code class="inline">const storage: LocalStorage = new LocalStorage();</code>，再写 <code class="inline">@Entry(storage)</code>，警告清零。HAP 从 149 KB 变成 180 KB，包内多了 <code class="inline">resources/base/profile/form_config.json</code> 与 <code class="inline">ets/widgets.abc</code>，<code class="inline">module.json</code> 里也能看到 <code class="inline">EntryFormAbility(type=form)</code>。</p>
+
   <div class="note">
     <strong>还差什么。</strong>产物是 <strong>unsigned</strong>，真机装不上：签名要 <code class="inline">.p12</code> 与 <code class="inline">.cer</code>，其中证书申请走 AGC（要账号与实名）。所以准确表述是：<strong>编译、打包通过；签名与真机安装未做</strong>。
   </div>

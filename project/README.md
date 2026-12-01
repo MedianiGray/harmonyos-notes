@@ -21,6 +21,12 @@
 | `00308018 The SDK management mode has changed` | SDK 目录必须叫 `<platformVersion>`，即 `26.0.0`，不是 `26` | 重命名目录 |
 | `00303060 syscap 交集为空` | OpenHarmony SDK 没有 `phone` 这个 device-define | `deviceTypes` 改 `["default","tablet"]` |
 
+## 服务卡片
+
+`entry` 里同时挂着卡片扩展：`ets/entryformability/EntryFormAbility.ets` + `ets/widget/pages/WidgetCard.ets` + `resources/base/profile/form_config.json`，`module.json5` 里是 `type: "form"` 的 `extensionAbilities`。产物 180 KB，包内可见 `ets/widgets.abc`。
+
+卡片页那条 `'@Entry' should have a parameter, like '@Entry (storage)'` 的修法：先建 `const storage: LocalStorage = new LocalStorage();`，再 `@Entry(storage)`，否则 `@LocalStorageProp` 没有宿主。
+
 ## 模块内容
 
 `entry` 里就是前五课的代码：`pages/Index|DetailPage|StatsPage`、`common/Store|RemoteLessons|Progress`、`model/StudyItem`、`entryability/EntryAbility`，配上 `module.json5`（声明 `ohos.permission.INTERNET`）与资源。

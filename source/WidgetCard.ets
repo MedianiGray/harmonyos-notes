@@ -1,6 +1,9 @@
 // ArkTS 卡片页面。注意卡片不是普通页面：
 // 只支持声明式范式的部分组件/属性，不支持 setTimeout、不支持断点调试与热重载
-@Entry
+// 卡片里的 @LocalStorageProp 需要有宿主存储；@Entry 必须带参才能把 storage 挂上去
+const storage: LocalStorage = new LocalStorage();
+
+@Entry(storage)
 @Component
 struct WidgetCard {
   // 卡片数据靠这两个变量接收，由 FormExtensionAbility 通过 formBindingData 注入
