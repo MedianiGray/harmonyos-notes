@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>13 · 上架材料：把做过的事翻译成审核能读的话 | 鸿蒙学习记录</title>
+<meta name="description" content="权限用途、隐私声明、版本治理三件套，全部按这个包的真实行为写；并附版本号实测：改一个字的重编代价，以及体积答不了“这是哪个包”。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html" aria-current="page">13 上架材料</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>上架材料</h1>
+  <p class="lead">上架材料不是把模板填空填满，是把<strong>这个包真实做了什么</strong>翻译成审核能读、用户能懂的话。填错的代价不是被拒一次，是以后每次改功能都要回来改口径——所以它得从代码里长出来。</p>
+
+  <div class="meta">
+    <span class="chip ok">权限用途 3 条 · 逐条对得上调用</span>
+    <span class="chip ok">版本治理脚本 · 实跑通过</span>
+    <span class="chip warn">材料是底稿，未提交过</span>
+  </div>
+
+  <h2 id="perm">一、权限用途：每条权限回答四个问题</h2>
+  <p>审核真正想知道的是「你为什么要它、什么时候用、不给会怎样」，而不是「该权限用于实现业务功能」这种正确但没用的话。四个问题一组，一条权限一张表。</p>
+  <table>
+    <tr><th>权限</th><th>为什么需要</th><th>何时触发</th><th>不给的后果</th></tr>
+    <tr><td><code>INTERNET</code></td><td>登录、同步进度、拉条目、改密、踢设备，全部走自己架的 HTTPS 服务</td><td>点登录/注册/同步/踢下线；access 15 分钟到期提前 60 秒续签</td><td>退化成纯本地清单，多设备同步不可用</td></tr>
+    <tr><td><code>PUBLISH_AGENT_REMINDER</code></td><td>把提醒登记给系统代理提醒，到点由系统弹，应用不必常驻</td><td>提醒页选好时间点「登记」（ALARM + <code>daysOfWeek</code> 每周重复）</td><td>提醒页只能提示需授权；已登记的可用「清空」撤销</td></tr>
+    <tr><td><code>KEEP_BACKGROUND_RUNNING</code></td><td>用户主动开启后台同步后，把本机进度推到服务端</td><td>点开关时 <code>startBackgroundRunning</code>；应用自设 10 分钟 TTL，到点自己停</td><td>只能前台同步；开关点了会提示不可用</td></tr>
+  </table>
+  <p>每条还写了两样东西：<strong>代码位置</strong>（这条权限到底在哪行用到，将来改代码能回头核对）和<strong>边界</strong>。「边界」这一栏最值钱：<code>PUBLISH_AGENT_REMINDER</code> 的边界是「登记成功与否以 <code>getValidReminders()</code> 为准，不信内存里的 id」；<code>KEEP_BACKGROUND_RUNNING</code> 的边界是「<code>stop()</code> 的 <code>finally</code> 必须把本地状态置 false，否则系统强停后本地仍 true，下次开始会被自己挡住」。这两条都是踩出来的，不是想出来的。</p>
+  <p>还有一张「未申请、也不打算申请」的表：通讯录、位置、相机、麦克风、相册、已安装应用列表、设备标识。列出来的目的不是好看，是让「为什么不申请」也有据可查——审核问「你没申请定位，那附近推荐怎么做」，答案是「本应用不做附近推荐」。</p>
+
+  <h2 id="privacy">二、隐私声明：按数据流向写，不按模板写</h2>
+  <p>模板会写「我们可能收集您的基本信息用于改善服务」。这种话没法验证，也没法兑现。可写的版本是一张表：收集什么、何时、存哪、为什么、是否必需。</p>
+  <table>
+    <tr><th>数据</th><th>何时</th><th>存在哪</th><th>是否必需</th></tr>
+    <tr><td>账号名、口令</td><td>注册/登录</td><td>自有服务端；口令 <code>scrypt</code> + 随机盐哈希后存，不存明文</td><td>必需，否则无法跨设备同步</td></tr>
+    <tr><td>条目与完成状态</td><td>勾选、同步</td><td>设备 <code>study.db</code>；登录后同步到自有服务端</td><td>必需</td></tr>
+    <tr><td>会话（设备名、IP、活跃时间）</td><td>每次登录</td><td>自有服务端</td><td>必需，支撑「我的设备」与踢下线</td></tr>
+    <tr><td>崩溃与运行日志</td><td>—</td><td>不收集</td><td>—</td></tr>
+  </table>
+  <p>「不收集什么」比「收集什么」更容易被跳过，但它才是审核和用户真正在意的部分：不碰通讯录/短信/位置/相册/麦克风/相机，不采集设备唯一标识做画像，不接第三方统计或广告 SDK，不向第三方共享或出售任何数据。</p>
+  <p><strong>数据流向要写成一句话能画出来的图</strong>：客户端 → 自有 HTTPS 服务（自签 CA、证书固定入包）→ 服务端 JSON 与对象目录，没有第二个接收方。这句话能写出来，是因为服务真在自己手里；用第三方云的时候写不出这句。</p>
+  <p>有一段必须单列，否则就是隐瞒：<strong>包里链接了 <code>@hw-agconnect/*</code></strong>（为了将来接华为云开发，第 7 课试过）。当前版本未启用——只有存在 <code>rawfile/agconnect-services.json</code> 时才 <code>initialize</code>，缺失就走自建服务端。未启用时不上报任何数据。这条写在声明里，比等着被问出来强。</p>
+  <p>用户权利写了四条：改密（验旧密后换盐重哈希，全部既有会话失效）、踢设备（被踢的 access 立即 401 且不自动重登）、登出（清本机令牌）、删除数据。<strong>第四条要老实写缺口</strong>：删本机数据库即清本地，服务端数据目前没有自助删除入口，只能由运营者按请求删除——这是已知缺口，不写成「可随时删除全部数据」。</p>
+
+  <h2 id="version">三、版本治理：一个脚本 + 一道拦截</h2>
+  <p>规则先定死：<code>versionName</code> 是 <code>主.次.补</code>（主=能力层变化、次=功能块新增、补=修复）；<code>versionCode</code> 用 <code>主*1000000 + 次*10000 + 补*100</code> 编码。1.0.0 → 1000000，1.0.1 → 1000100，1.1.0 → 1010000。两个必须同时改，<code>versionCode</code> 严格单调递增——系统拿它判升级。</p>
+  <p><code>tools/bump-version.py --patch|--minor|--major</code> 只改 <code>AppScope/app.json5</code> 一处（源），不碰 <code>build/</code> 里生成的 <code>module.json</code>——那玩意儿下次构建就被覆盖，手改等于白改，还容易让人误以为改成功了。</p>
+  <p><code>tools/version-check.py</code> 查三件事，实测输出：</p>
+  <table>
+    <tr><th>检查</th><th>1.0.0 时</th><th>bump 到 1.0.1 但没重编</th></tr>
+    <tr><td>versionName 合法（主.次.补）</td><td>PASS</td><td>PASS</td></tr>
+    <tr><td>versionCode 与 versionName 匹配</td><td>PASS 1000000</td><td>PASS 1000100</td></tr>
+    <tr><td>HAP 内版本 = 源码版本</td><td>PASS 1.0.0(1000000)</td><td><strong>FAIL</strong> 1.0.0(1000000)</td></tr>
+  </table>
+  <p>中间那列 FAIL 不是脚本的毛病，是它抓到的最常见的真事故：<strong>源码版本升了、包没重编，发出去的是旧包</strong>。报错信息只有一句「HAP 内版本 = 源码版本 1.0.0(1000000)」，看一眼就知道该干什么。重编后再跑，三项全 PASS。</p>
+  <p>顺手量了个数：<strong>只改版本号的重编要 49–50 秒，是平时增量构建（19.6 秒）的 2.5 倍。</strong>原因是 <code>module.json</code> 变了，整包得重打，缓存的 <code>modules.abc</code> 用不上。所以别把升版本当「顺手改一下」——它是一次全量打包。</p>
+
+  <h2 id="identity">四、又补一刀：体积答不了「这是哪个包」</h2>
+  <p>第 12 课已经用跨平台对比证明过体积不可靠。这次在<strong>同一平台、同一份源码</strong>上又撞了一次，而且更狠：</p>
+  <table>
+    <tr><th>构建</th><th>字节</th><th>sha256（前 16 位）</th></tr>
+    <tr><td>1.0.1（第一次）</td><td>3,600,443</td><td><code>14f078c0d2f27982</code></td></tr>
+    <tr><td>1.0.2（误操作多升了一档）</td><td>3,600,443</td><td><code>ad2c07f9053977a5</code></td></tr>
+    <tr><td>1.0.1（回退后重编）</td><td>3,600,443</td><td><code>e8ebfd528fbb726d</code></td></tr>
+  </table>
+  <p>三次体积<strong>一模一样</strong>，sha 三次都不同。签名包更巧：1.0.1 签完 3,674,530 字节，和 1.0.0 的签名包同尺寸，sha 分别是 <code>18e5a99e…</code> 与 <code>62014197…</code>。<strong>体积、版本号、文件名，三样都不能当身份；只有 sha256 能。</strong>清单里之所以存 sha 全值而不只存前 16 位，就是这个道理。</p>
+
+  <h2 id="limit">五、边界</h2>
+  <ul>
+    <li>这四份材料<strong>没有提交过</strong>，也没对着某个具体审核表单逐字段填过。华为上架表单的字段名与必填项我<strong>没有核对原文，所以不写进这一课</strong>，只给通用的三件套结构。</li>
+    <li>截图清单列了 6 张，一张都没拍——没有真机也没有模拟器，拿网页渲染图充数等于自欺。</li>
+    <li>隐私声明里「服务端无自助删除入口」是真缺口，不是措辞问题；要补就是加一个 <code>/account/delete</code> 端点 + 客户端二次确认。</li>
+    <li>版权与资质（软件著作权、ICP/备案、若上架国内商店的开发者实名）一件没办，这不是代码能解决的。</li>
+  </ul>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
