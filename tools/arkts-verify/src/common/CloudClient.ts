@@ -1,5 +1,6 @@
 import { http } from '@kit.NetworkKit';
 import { mergeDoneIds, needsResend, MergeResult } from '../logic/ProgressMerge';
+import { RefreshGate, needsRefresh } from '../logic/AuthFlow';
 
 // 自建云的客户端。真实 AGC 把这里换成 CloudFoundation Kit（cloudFunction / cloudDB / cloudStorage），
 // 调用形态一致：一次请求 → 结构化返回 → 失败有明确错误码。鉴权那层 AGC 由 SDK 托管，本文件可整段删。
@@ -209,7 +210,10 @@ export async function changePassword(oldPassword: string, newPassword: string): 
   revoked = true;
 }
 
-// 用 refresh 换新的一对。服务端会轮换 jti，旧的 refresh 立刻作废
+// 用 refresh 换新的一对。服务端会轮换 jti，旧的 refresh 立刻作废。
+// 因此绝不能让两个请求同时刷：后来者会被 401 踢成「已吊销」——用 gate 串成一次。
+const gate: RefreshGate = new RefreshGate();
+
 async function refreshPair(): Promise<void> {
   if (refresh === '') {
     throw new Error('未登录');
@@ -230,13 +234,13 @@ async function ensureAccess(): Promise<string> {
     throw new Error('会话已被吊销，请重新登录');
   }
   const now: number = Date.now();
-  if (access !== '' && accessExp - 60000 > now) {
+  if (!needsRefresh(access, accessExp, now, 60000)) {
     return access;
   }
   if (refresh === '') {
     throw new Error('未登录');
   }
-  await refreshPair();
+  await gate.run(refreshPair);
   return access;
 }
 
@@ -250,7 +254,7 @@ async function call(path: string, body: string, retried: boolean): Promise<strin
       throw new Error('鉴权失败，请重新登录');
     }
     // 只重试一次：refresh 失败即"被吊销"，不再偷偷重登
-    await refreshPair();
+    await gate.run(refreshPair);
     return await call(path, body, true);
   }
   if (r.code !== http.ResponseCode.OK) {

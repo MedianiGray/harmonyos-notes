@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>31 · 并发续签：三个人同时换票，被踢的是自己 | 鸿蒙学习记录</title>
+<meta name="description" content="多请求同时过期会各刷一次，refresh 轮换后第二个必 401。先仿真跑出缺陷，再用真服务端实测，最后加在途去重。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html" aria-current="page">31</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>并发续签：三个人同时换票，被踢的是自己</h1>
+  <p class="lead">进详情页会同时拉清单和进度。如果两个请求都在这一刻发现令牌过期，它们会各换一次票——而服务端换票是「用过即作废」，第二张旧票直接被判 401，客户端按约定清空凭证，用户就这么被踢下线了。</p>
+
+  <div class="meta">
+    <span class="chip ok">仿真 9 条</span>
+    <span class="chip ok">真服务端 8 条</span>
+    <span class="chip ok">单测 56 条</span>
+  </div>
+
+  <h2>先证明它真会发生</h2>
+  <p>写 <code>tools/cloud-client-sim/sim.mjs</code>：假时钟加假服务端，服务端严格照真实语义建模——refresh 用过即作废、access 到期即 401。同一份用例跑两种模式，<code>--legacy</code> 是改前的客户端。</p>
+  <p>第一次跑，<code>--legacy</code> 那三条并发用例全绿——不是没问题，是仿真写错了：<code>doRefresh</code> 里没有网络往返，第一个请求同步刷完就把状态改好了，后面两个根本进不去。补上 2 ms 的 <code>await</code> 之后，缺陷立刻现形：三个请求同时过期时旧代码只刷成一次纯属运气，改成交错就必挂。</p>
+
+  <h2>再上真服务端</h2>
+  <p>仿真毕竟是我自己写的替身，它说有，也可能是我编的。所以另开 <code>ops/concurrent-refresh-test.mjs</code>：注册临时账号，登录拿一对票，用三个独立连接同时打 <code>/auth/refresh</code>。</p>
+  <table>
+    <tr><th>并发三连</th><th>返回</th><th>含义</th></tr>
+    <tr><td>第一个到达</td><td>200 + 新一对</td><td>jti 换新，旧票作废</td></tr>
+    <tr><td>后两个</td><td>401 <code>refresh_revoked</code></td><td><code>s.jti !== c.jti</code>，票已过期</td></tr>
+  </table>
+  <p>8 条全 PASS。这就把「仿真说有」升级成「服务端确实这么答」。顺带确认了一件好事：胜出的那张新 refresh 还能继续用，说明用户没被真踢，只是那两个请求失败。</p>
+
+  <h2>修法：在途去重</h2>
+  <p>新建 <code>logic/AuthFlow.ets</code>，两个纯函数级的东西：<code>needsRefresh()</code> 判到期（含 60 秒提前量，边界取等号），<code>RefreshGate</code> 保证同一时刻只有一次刷新在途，后来者等同一个 <code>Promise</code>。</p>
+  <p><code>CloudClient</code> 改两处：<code>ensureAccess</code> 的判据换成 <code>needsRefresh</code>，续签改成 <code>gate.run(refreshPair)</code>；<code>call()</code> 的 401 分支同样走 <code>gate.run</code>。这样十个人同时过期，只换一次票。</p>
+  <p>gate 有一处必须小心：<code>finally</code> 里只在「自己仍是当前那个」时才清空，否则失败会永久卡住后续刷新；单测里专门有一条让刷新 reject，验证 gate 释放且错误照常抛出。</p>
+
+  <h2>代价与还没验的</h2>
+  <p>gate 只保证不并发，不保证不重复：401 分支如果撞上别人刚刷完，仍会多刷一次——安全，但多一个往返。想省这一趟，得比对「发起时的票是否已被换掉」，属下一轮。</p>
+  <p>真机上时钟跳变、切换网络后连接复用导致的并发，仍然没实测。这次的边界是纸面加真服务端能判的部分，剩下的留给设备。</p>
+
+  <p class="footer-note">新增：<code>libcommon/.../logic/AuthFlow.ets</code>、<code>tools/cloud-client-sim/sim.mjs</code>、<code>cloud/ops/concurrent-refresh-test.mjs</code>；改动：<code>CloudClient.ets</code> 两处续签走 gate。构建 3,690,832 B，声明级类型检查 error=0、warning=0。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

@@ -59,7 +59,12 @@ class Index {
   private ctx(): common.Context {
     return this.getUIContext().getHostContext() as common.Context;
   }
-  tip: string = '';
+  // tip 存资源引用而不是已格式化的字符串：语言切换时重新 build 会重新解析，
+  // 不会留下"用旧语言取好的串"这种中英混排
+  tip: ResourceStr = '';
+  hasTip: boolean = false;
+  tipExtra: ResourceStr = '';
+  hasExtra: boolean = false;
   // 第 5 课新增：搜索关键词
   keyword: string = '';
 
@@ -74,7 +79,8 @@ class Index {
       await this.store.init(ctx);
       this.doneIds = await this.store.loadDoneIds();
     } catch (e) {
-      this.tip = tr(this.ctx(), $r('app.string.idx_store_unavailable'));
+      this.tip = $r('app.string.idx_store_unavailable');
+      this.hasTip = true;
     }
   }
 
@@ -91,7 +97,8 @@ class Index {
       return;
     }
     this.syncing = true;
-    this.tip = '';
+    this.hasTip = false;
+    this.hasExtra = false;
     try {
       const remote: RemoteLesson[] = await fetchLessons();
       const mapped: StudyItem[] = [];
@@ -105,9 +112,11 @@ class Index {
         });
       }
       this.items = mapped;
-      this.tip = trArgs(this.ctx(), $r('app.string.idx_sync_ok'), [mapped.length]);
+      this.tip = $r('app.string.idx_sync_ok', mapped.length);
+      this.hasTip = true;
     } catch (e) {
-      this.tip = tr(this.ctx(), $r('app.string.idx_sync_fail_keep_local'));
+      this.tip = $r('app.string.idx_sync_fail_keep_local');
+      this.hasTip = true;
     } finally {
       this.syncing = false;
     }
@@ -157,8 +166,9 @@ class Index {
   async syncFromOwnCloud(): Promise<void> {
     if (!isLoggedIn()) {
       this.tip = isRevoked()
-        ? tr(this.ctx(), $r('app.string.idx_tip_revoked'))
-        : tr(this.ctx(), $r('app.string.idx_tip_no_login'));
+        ? $r('app.string.idx_tip_revoked')
+        : $r('app.string.idx_tip_no_login');
+      this.hasTip = true;
       this.pageStack.pushPath({ name: 'login' });
       return;
     }
@@ -188,21 +198,26 @@ class Index {
       await this.store.saveLessonsCache(mapped);
       if (merged.addedFromRemote > 0 || merged.keptLocalOnly > 0) {
         await pushProgressMerged(merged.done);
-        this.tip = this.tip + trArgs(this.ctx(), $r('app.string.idx_merge_suffix'), [merged.keptLocalOnly]);
+        // 追加行单独存：Resource 之间不能相加
+        this.tipExtra = $r('app.string.idx_merge_suffix', merged.keptLocalOnly);
+        this.hasExtra = true;
       }
       this.tip = useAgc
-        ? trArgs(this.ctx(), $r('app.string.idx_synced_agc'), [mapped.length, progress.done.length, progress.total])
-        : trArgs(this.ctx(), $r('app.string.idx_synced_cloud'), [mapped.length, progress.done.length, progress.total]);
+        ? $r('app.string.idx_synced_agc', mapped.length, progress.done.length, progress.total)
+        : $r('app.string.idx_synced_cloud', mapped.length, progress.done.length, progress.total);
+      this.hasTip = true;
     } catch (e) {
       // 弱网/断网：先看本地课表缓存，能用就让用户继续干活，别给一片空白
       const cache: CachedLessons = await this.store.loadLessonsCache();
       const state: CacheState = judgeCache(cache.items.length, cache.savedAt, Date.now(), 7 * 24 * 3600 * 1000);
       if (state.usable) {
         this.items = cache.items;
-        this.tip = trArgs(this.ctx(), $r('app.string.idx_offline_cache'),
-          [cache.items.length, cacheAgeText(cache.savedAt, Date.now())]);
+        this.tip = $r('app.string.idx_offline_cache',
+          cache.items.length, cacheAgeText(cache.savedAt, Date.now()));
+        this.hasTip = true;
       } else {
-        this.tip = trArgs(this.ctx(), $r('app.string.idx_err_cloud'), [(e as Error).message]);
+        this.tip = $r('app.string.idx_err_cloud', (e as Error).message);
+        this.hasTip = true;
       }
     } finally {
       this.syncing = false;
@@ -305,7 +320,7 @@ class Index {
           })
           .margin({ bottom: 10 })
 
-        if (this.tip.length > 0) {
+        if (this.hasTip) {
           Text(this.tip)
             .fontSize(12)
             .fontColor('#6B7280')
@@ -314,6 +329,14 @@ class Index {
             .backgroundColor('#FFFFFF')
             .borderRadius(8)
             .margin({ bottom: 8 })
+        }
+
+        if (this.hasExtra) {
+          Text(this.tipExtra)
+            .fontSize(11)
+            .fontColor('#6B7280')
+            .width('100%')
+            .padding({ left: 8, right: 8, bottom: 8 })
         }
 
         if (this.visible().length === 0) {

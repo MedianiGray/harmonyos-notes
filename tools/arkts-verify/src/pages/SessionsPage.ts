@@ -9,7 +9,8 @@ export class SessionsPage {
   getUIContext(): any { return null }
   stack: NavPathStack = new NavPathStack();
   list: SessionInfo[] = [];
-  tip: string = '';
+  tip: ResourceStr = '';
+  hasTip: boolean = false;
   loading: boolean = false;
   // 注销两步走：先展开危险区，再输口令确认。不做一步到位的红色按钮
   showDelete: boolean = false;
@@ -26,11 +27,12 @@ export class SessionsPage {
 
   async load(): Promise<void> {
     this.loading = true;
-    this.tip = '';
+    this.hasTip = false;
     try {
       this.list = await cloudSessions();
     } catch (e) {
-      this.tip = trArgs(this.ctx(), $r('app.string.sess_err_load'), [(e as Error).message]);
+      this.tip = $r('app.string.sess_err_load', (e as Error).message);
+      this.hasTip = true;
     } finally {
       this.loading = false;
     }
@@ -40,29 +42,34 @@ export class SessionsPage {
     try {
       const ok: boolean = await cloudRevokeSession(item.sid);
       this.tip = ok
-        ? trArgs(this.ctx(), $r('app.string.sess_kicked'), [item.device])
-        : tr(this.ctx(), $r('app.string.sess_kick_fail'));
+        ? $r('app.string.sess_kicked', item.device)
+        : $r('app.string.sess_kick_fail');
+      this.hasTip = true;
       await this.load();
     } catch (e) {
-      this.tip = trArgs(this.ctx(), $r('app.string.sess_err_kick'), [(e as Error).message]);
+      this.tip = $r('app.string.sess_err_kick', (e as Error).message);
+      this.hasTip = true;
     }
   }
 
   async doDelete(): Promise<void> {
     if (this.pw.length < 8) {
-      this.tip = tr(this.ctx(), $r('app.string.sess_need_pw'));
+      this.tip = $r('app.string.sess_need_pw');
+      this.hasTip = true;
       return;
     }
     this.deleting = true;
     this.tip = '';
     try {
       const d = await deleteAccount(this.pw);
-      this.tip = trArgs(this.ctx(), $r('app.string.sess_deleted'), [d.sessions, d.blobs]);
+      this.tip = $r('app.string.sess_deleted', d.sessions, d.blobs);
+      this.hasTip = true;
       this.showDelete = false;
       this.pw = '';
       this.list = [];
     } catch (e) {
-      this.tip = trArgs(this.ctx(), $r('app.string.sess_err_delete'), [(e as Error).message]);
+      this.tip = $r('app.string.sess_err_delete', (e as Error).message);
+      this.hasTip = true;
     } finally {
       this.deleting = false;
     }
@@ -102,7 +109,7 @@ export class SessionsPage {
         }))
         .width('100%')
 
-        if (this.tip !== '') {
+        if (this.hasTip) {
           Text(this.tip)
             .fontSize(12)
             .fontColor('#B45309')
@@ -188,7 +195,7 @@ export class SessionsPage {
             .fontColor('#B42318')
             .onClick(() => {
               this.showDelete = true;
-              this.tip = '';
+              this.hasTip = false;
             })
         } else {
           Text($r('app.string.sess_delete_warn'))

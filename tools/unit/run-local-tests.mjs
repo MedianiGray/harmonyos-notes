@@ -18,7 +18,7 @@ if (!existsSync(TSC)) {
 }
 
 const out = mkdtempSync(join(tmpdir(), 'logic-unit-'))
-const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets', 'ProgressMerge.ets', 'OfflineLogic.ets']
+const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets', 'ProgressMerge.ets', 'OfflineLogic.ets', 'AuthFlow.ets']
 const tscRun = spawnSync(process.execPath, [
   TSC, '--target', 'ES2021', '--module', 'commonjs', '--moduleResolution', 'node',
   '--skipLibCheck', '--strict', '--outDir', out, ...files.map(f => join(LOGIC_DIR, f))
@@ -34,6 +34,7 @@ const { makeDoneFlag, countDone } = await import(pathToFileURL(join(out, 'Progre
 const W = await import(pathToFileURL(join(out, 'WidgetLogic.js')).href)
 const M = await import(pathToFileURL(join(out, 'ProgressMerge.js')).href)
 const O = await import(pathToFileURL(join(out, 'OfflineLogic.js')).href)
+const A = await import(pathToFileURL(join(out, 'AuthFlow.js')).href)
 
 const H = 3600 * 1000
 const MIN = 60 * 1000
@@ -112,6 +113,36 @@ eq('offline_age_text_minutes', O.cacheAgeText(base - 25 * MIN, base), '25 分钟
 eq('offline_age_text_hours', O.cacheAgeText(base - 5 * H, base), '5 小时前')
 eq('offline_age_text_days', O.cacheAgeText(base - 3 * DAY, base), '3 天前')
 eq('offline_age_text_just_now', O.cacheAgeText(base - 10 * 1000, base), '刚刚')
+
+// —— 鉴权流：续签判据 + 在途去重（多请求同时过期时不重复刷新，否则第二个 refresh 被轮换后 401 踢人）
+eq('auth_empty_needs_refresh', A.needsRefresh('', base, base, 60000), true)
+eq('auth_5min_left_no_refresh', A.needsRefresh('t', base + 5 * MIN, base, 60000), false)
+eq('auth_59s_left_refresh', A.needsRefresh('t', base + 59000, base, 60000), true)
+eq('auth_boundary_inclusive', A.needsRefresh('t', base + 60000, base, 60000), true)
+
+let gateRuns = 0
+const G = new A.RefreshGate()
+const slow = () => new Promise((r) => setTimeout(() => { gateRuns += 1; r() }, 5))
+await Promise.all([G.run(slow), G.run(slow), G.run(slow)])
+eq('auth_gate_dedupes', gateRuns, 1)
+eq('auth_gate_count', G.count(), 1)
+eq('auth_gate_cleared', G.inFlight(), false)
+await G.run(slow)
+eq('auth_gate_serial_runs_again', G.count(), 2)
+
+// 刷新失败不能让 gate 卡死：之后的调用要能重新尝试
+let boom = 0
+const bad = new A.RefreshGate()
+try { await bad.run(() => Promise.reject(new Error('401'))) } catch (e) { boom += 1 }
+eq('auth_gate_releases_on_error', bad.inFlight(), false)
+eq('auth_gate_error_propagates', boom, 1)
+
+let release = null
+const pend = new A.RefreshGate()
+const p2 = pend.run(() => new Promise((r) => { release = r }))
+eq('auth_gate_inflight_visible', pend.inFlight(), true)
+release(); await p2
+eq('auth_gate_inflight_after_release', pend.inFlight(), false)
 
 console.log(`\n${pass} PASS · ${fail} FAIL（源：${LOGIC_DIR}）`)
 process.exit(fail ? 1 : 0)
