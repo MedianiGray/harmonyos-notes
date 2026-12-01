@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>16 · 接口 mock：让 Kit 依赖也有运行级测试 | 鸿蒙学习记录</title>
+<meta name="description" content="用可脚本化的 http 替身替换 @kit.NetworkKit，把成功、401 续签、被吊销、网络错、错密、锁定六条链路跑成闭环，业务代码零改动。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01 环境</a>
+      <a href="lesson-2.html">02 多页</a>
+      <a href="lesson-3.html">03 落盘</a>
+      <a href="lesson-4.html">04 卡片</a>
+      <a href="lesson-5.html">05 统计</a>
+      <a href="lesson-6.html">06 真校验</a>
+      <a href="lesson-7.html">07 云开发</a>
+      <a href="lesson-8.html">08 RDB</a>
+      <a href="lesson-9.html">09 权限</a>
+      <a href="lesson-10.html">10 HAR</a>
+      <a href="lesson-11.html">11 性能</a>
+      <a href="lesson-12.html">12 上架前一公里</a>
+      <a href="lesson-13.html">13 上架材料</a>
+      <a href="lesson-14.html">14 注销账号</a>
+      <a href="lesson-15.html">15 单测双通道</a>
+      <a href="lesson-16.html" aria-current="page">16 接口 mock</a>
+      <a href="roadmap.html">蓝图</a>
+      <a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>接口 mock：让 Kit 依赖也有运行级测试</h1>
+  <p class="lead">第 15 课的本地通道只覆盖纯函数，CloudClient 这种依赖系统 Kit 的代码仍只有 tsc 类型检查——<strong>类型对不代表行为对</strong>。这一课给 <code>@kit.NetworkKit</code> 做一个可脚本化替身，把六条真实链路在设备外跑成闭环，而业务代码一个字不改。</p>
+
+  <div class="meta">
+    <span class="chip ok">六条链路 · 13 条断言全 PASS</span>
+    <span class="chip ok">业务代码零改动</span>
+    <span class="chip warn">替身只覆盖 http，不覆盖其他 Kit</span>
+  </div>
+
+  <h2 id="shape">一、替身的形状：对齐官方 Kit，而不是自己发明接口</h2>
+  <p><code>tools/mock/mock-http.ts</code> 用 TS namespace 同时提供类型（<code>HttpRequest</code>/<code>HttpResponse</code>）与值（<code>createHttp</code>、<code>RequestMethod</code>、<code>HttpDataType</code>、<code>ResponseCode</code>）。FakeHttpRequest 的 <code>request()</code> 不碰网络，而是把 url、options、调用序号交给一个<strong>可替换的 handler</strong>：测试想让它返回什么，它就返回什么；想让它 reject 也可以。</p>
+  <p>关键约束：<strong>替身的方法签名必须和官方 Kit 一致</strong>。CloudClient 怎么调真 http，就怎么调假 http——否则测的是「客户端对假接口的适配」，不是客户端本身。</p>
+
+  <h2 id="wire">二、接线：tsc 路径映射 + node_modules 桥接</h2>
+  <p>运行器先拿 SDK 内置 tsc 编译<strong>真实的 CloudClient.ets</strong>，tsconfig 里把 <code>@kit.NetworkKit</code> 映射到 mock 文件。这里踩了一个真坑：<strong>tsc 做路径映射只影响编译期解析，emit 出来的 require 仍是裸模块名 <code>@kit.NetworkKit</code></strong>，Node 运行时不认识。</p>
+  <p>解法是在输出目录造一个 <code>node_modules/@kit.NetworkKit</code>，package.json 的 main 指向编译出的 mock。Node 的模块解析顺着 node_modules 找到它，CloudClient 里的 require 自然落到替身上。整个过程不修改 CloudClient 一行代码。</p>
+
+  <h2 id="paths">三、六条链路，每条都是真实事故形态</h2>
+  <table>
+    <tr><th>链路</th><th>编排的响应</th><th>验什么</th></tr>
+    <tr><td>错密码</td><td>/auth/token → 401</td><td>抛「账号或密码不对」，不进入登录态</td></tr>
+    <tr><td>锁定</td><td>/auth/token → 429</td><td>抛「频繁」提示</td></tr>
+    <tr><td>成功</td><td>token 200 → toggle 200</td><td>isLoggedIn、loggedUser、返回体都对</td></tr>
+    <tr><td>401 续签</td><td>业务 401 → refresh 200 → 业务重试 200</td><td>重试成功，且<strong>总调用恰好 3 次</strong>（只重试一次）</td></tr>
+    <tr><td>网络错</td><td>handler reject ECONNRESET</td><td>错误原样冒到调用方，不被吞掉</td></tr>
+    <tr><td>被吊销</td><td>业务 401 → refresh 也 401</td><td>抛「会话已被吊销」，isRevoked=true 且未登录，不自动重登</td></tr>
+  </table>
+  <p>实测 <strong>13 PASS · 0 FAIL</strong>。「只重试一次」用调用计数钉死，防止以后有人把重试改成循环；「被吊销不自动重登」是第 7 课就立下的安全口径，现在有运行级测试守着。</p>
+
+  <h2 id="why">四、为什么这比「在真机上点一遍」可靠</h2>
+  <ul>
+    <li><strong>异常路径可复现。</strong>网络错、401、锁定在真机上很难稳定制造；mock 想让它什么时候发生就什么时候发生。</li>
+    <li><strong>不依赖设备与账号。</strong>整条链路在一台无设备、无账号的云主机上跑，改完代码立刻能验。</li>
+    <li><strong>可重复、可回归。</strong>脚本进仓库，以后每次改 CloudClient 都自动被这六条链路重新审一遍。</li>
+  </ul>
+
+  <h2 id="limit">五、边界</h2>
+  <ul>
+    <li>替身只替换了 http。Store 的 Preferences、Reminder 的通知与后台任务仍没有运行级测试，要各自造对应 Kit 的替身。</li>
+    <li>mock 验证的是「客户端按约定处理响应」，服务端本身的行为由第 14、15 课的真实 HTTPS 测试覆盖——<strong>两边各测各的，合起来才是整条链路</strong>。</li>
+    <li>handler 是测试代码手工编排的，和真实服务的返回结构若发生漂移，测试不会发现；所以服务端契约变更时必须同步改 mock。</li>
+    <li>无真机：真实网络栈、TLS 握手、超时的系统行为仍未在运行级验证。</li>
+  </ul>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
