@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>28 · 单 JSON 到底撑到多少人：一次容量对账 | 鸿蒙学习记录</title>
-<meta name="description" content="用同一份代码、两种行为做 A/B：1k/10k/50k 用户的库，读一次多久、写一次多久、200 次连发多久。查出三个写放大缺陷，把 200 次写入从落盘 200 次改成 2 次。">
+<title>28 · 单 JSON 撑到多少人 | 鸿蒙学习记录</title>
+<meta name="description" content="1k/10k/50k 三档实测：查出三处写放大，200 次写入的落盘从 200 次降到 2 次。">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -13,94 +13,50 @@
   <div class="wrap bar">
     <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
     <nav class="links">
-      <a href="lesson-1.html">01 环境</a>
-      <a href="lesson-2.html">02 多页</a>
-      <a href="lesson-3.html">03 落盘</a>
-      <a href="lesson-4.html">04 卡片</a>
-      <a href="lesson-5.html">05 统计</a>
-      <a href="lesson-6.html">06 真校验</a>
-      <a href="lesson-7.html">07 云开发</a>
-      <a href="lesson-8.html">08 RDB</a>
-      <a href="lesson-9.html">09 权限</a>
-      <a href="lesson-10.html">10 HAR</a>
-      <a href="lesson-11.html">11 性能</a>
-      <a href="lesson-12.html">12 上架前一公里</a>
-      <a href="lesson-13.html">13 上架材料</a>
-      <a href="lesson-14.html">14 注销账号</a>
-      <a href="lesson-15.html">15 单测双通道</a>
-      <a href="lesson-16.html">16 接口 mock</a>
-      <a href="lesson-17.html">17 存储 mock</a>
-      <a href="lesson-18.html">18 结构守门</a>
-      <a href="lesson-19.html">19 文案外置</a>
-      <a href="lesson-20.html">20 卡片链路</a>
-      <a href="lesson-21.html">21 多设备合并</a>
-      <a href="lesson-22.html">22 故障演练</a>
-      <a href="lesson-23.html">23 弱网兜底</a>
-      <a href="lesson-24.html">24 守门漂移</a>
-      <a href="lesson-25.html">25 运行时文案</a>
-      <a href="lesson-26.html">26 纸面审稿</a>
-      <a href="lesson-27.html">27 语言残留</a>
-      <a href="lesson-28.html" aria-current="page">28 容量对账</a>
-      <a href="roadmap.html">蓝图</a>
-      <a href="source/">源码</a>
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html" aria-current="page">28</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
     </nav>
   </div>
 </header>
 
 <main class="wrap">
-  <h1>单 JSON 到底撑到多少人：一次容量对账</h1>
-  <p class="lead">上一课把「语言残留」修完，我说接下来去量云侧。这一课把「到底能撑多少人」从感觉变成一张表——量出来的结论不是「库大了会慢」，而是<strong>每写一次就把整个库重写一遍</strong>。</p>
+  <h1>单 JSON 撑到多少人</h1>
+  <p class="lead">不是"库大了会慢"，而是每写一次就把整库重写一遍。三处写放大，全部修掉。</p>
 
   <div class="meta">
-    <span class="chip ok">1k / 10k / 50k 三档实测</span>
-    <span class="chip ok">200 次写入：落盘 200 → 2 次</span>
-    <span class="chip ok">回归 12 + 14 + 14 全过</span>
+    <span class="chip ok">1k / 10k / 50k 实测</span>
+    <span class="chip ok">落盘 200 次 → 2 次</span>
   </div>
 
-  <h2 id="how">一、怎么量才不污染现场</h2>
-  <p>压测最容易犯的错是拿生产库练手。做法是：把 <code>server.mjs</code> 复制到独立 <code>bench/</code> 目录，随机端口起进程，造完库就杀掉，生产 <code>data.json</code> 全程不碰。</p>
-  <p>更关键的是<strong>要能对照</strong>。同一份代码里加一个 <code>BENCH_LEGACY=1</code> 开关，把旧行为原样退回（立即全量写、读也写），于是同一个脚本能跑出「改前 / 改后」两列，而不是拿记忆里的数字对比。没有这一手，"快了 30 倍"就只是句形容词。</p>
-
-  <h2 id="three">二、查出来的三个缺陷</h2>
-  <p>三个都不是"数据多了所以慢"，而是<strong>写放大</strong>——同一份数据被反复整篇重写。</p>
+  <h2>三个缺陷</h2>
   <table>
-    <tr><th>缺陷</th><th>位置</th><th>为什么是错</th></tr>
-    <tr><td>鉴权后必落一次盘</td><td><code>checkAccess</code> 之后紧跟全量 <code>save</code></td><td>鉴权是每个 API 的必经之路，等于把一次全量序列化摊到每个请求。它想持久化的只是 <code>lastSeen</code> 这个展示字段</td></tr>
-    <tr><td>读也写</td><td><code>GET /db/progress</code> 无条件 <code>save</code></td><td>客户端每进一次详情页就重写整个库。读路径唯一该写的是「新用户首次建档」</td></tr>
-    <tr><td>写不合并</td><td>每个 PUT 一次全量序列化</td><td>200 个请求同时到 = 200 次整篇重写。2.6 MB 库实测 5,301 ms</td></tr>
+    <tr><th>缺陷</th><th>位置</th><th>后果</th></tr>
+    <tr><td>鉴权后必落盘</td><td><code>checkAccess</code> 之后全量 <code>save</code></td><td>每个 API 都整库序列化一次，只为存 <code>lastSeen</code></td></tr>
+    <tr><td>读也写</td><td><code>GET /db/progress</code></td><td>进一次详情页就重写整库</td></tr>
+    <tr><td>写不合并</td><td>每个 PUT</td><td>200 个请求 = 200 次重写，2.6 MB 库 5,301 ms</td></tr>
   </table>
 
-  <h2 id="fix">三、分级落盘：不是所有写都该一样对待</h2>
-  <p>一刀切「都合并」会破坏上一批课的崩溃持久性承诺，一刀切「都立即」就是现在这样。按频率和重要性分两级：</p>
-  <ul>
-    <li><strong>saveNow()</strong>：注册、登录、登出、改密、注销——低频，丢了就是账号事故，立即落盘。</li>
-    <li><strong>save()</strong>：打卡进度——高频，标脏 + 30 ms 合并成一次；<code>/flush</code> 可显式冲刷。</li>
-  </ul>
-  <p>顺手补两件运维口：<code>/health</code> 暴露 <code>flushes</code> 计数，新增 <code>/flush</code> 与 <code>/stats</code>。<strong>「崩溃窗口 ≤30 ms」这种话如果不能被问出来、被测出来，就只是承诺。</strong>这套计数后来直接当了压测判据——读一次 <code>flushes</code> 有没有加 1，就是「读有没有触发写」的铁证。</p>
-  <p>另一处：<code>normalize()</code> 的会话清理只在启动时跑一次，长跑进程里过期会话一直躺着。改成每 60 s 扫一遍，真删到东西才落盘。</p>
+  <h2>改法：按频率分级</h2>
+  <p>账号类（注册/登录/改密/注销）低频、丢了是事故 → <code>saveNow()</code> 立即落盘。打卡进度高频 → <code>save()</code> 标脏 + 30 ms 合并，<code>/flush</code> 可显式冲刷。</p>
+  <p><code>/health</code> 加 <code>flushes</code> 计数：崩溃窗口不能只是承诺，得能问出来。它后来直接成了压测判据——读一次看计数加没加 1。</p>
 
-  <h2 id="table">四、结果</h2>
-<table>
-    <tr><th>库规模</th><th>data.json</th><th>GET 旧 → 新</th><th>200 次 PUT 连发 旧 → 新</th><th>读路径写盘</th></tr>
-    <tr><td>1,000</td><td>134 KB</td><td>9 → <strong>1 ms</strong></td><td>1,595 ms（8.0/次）→ <strong>145 ms（0.7/次）</strong></td><td>是 → 否</td></tr>
-    <tr><td>10,000</td><td>1.4 MB</td><td>19 → <strong>1 ms</strong></td><td>3,401 ms（17.0/次）→ <strong>150 ms（0.8/次）</strong></td><td>是 → 否</td></tr>
-    <tr><td>50,000</td><td>6.9 MB</td><td>59 → <strong>1 ms</strong></td><td>13,900 ms（69.5/次）→ <strong>276 ms（1.4/次）</strong></td><td>是 → 否</td></tr>
+  <h2>结果</h2>
+  <table>
+    <tr><th>用户数</th><th>库大小</th><th>GET 旧→新</th><th>200 次 PUT 旧→新</th></tr>
+    <tr><td>1,000</td><td>134 KB</td><td>9 → 1 ms</td><td>1,595 → 145 ms</td></tr>
+    <tr><td>10,000</td><td>1.4 MB</td><td>19 → 1 ms</td><td>3,401 → 150 ms</td></tr>
+    <tr><td>50,000</td><td>6.9 MB</td><td>59 → 1 ms</td><td>13,900 → 276 ms</td></tr>
   </table>
-  <p>再单独做一次突发：2.6 MB 库、200 个 PUT 同时到达——旧 <strong>5,301 ms、落盘 200 次</strong>；新 <strong>152 ms、落盘 2 次</strong>。快了 35 倍，写放大消掉 100 倍。</p>
+  <p>突发：2.6 MB 库、200 个 PUT 同时到，5,301 ms / 落盘 200 次 → <strong>152 ms / 落盘 2 次</strong>。回归 12 + 14 + 14 全过。</p>
 
-  <h2 id="risk">五、代价与没解决的事</h2>
-  <p>合并写不是白拿的：进度类写入的崩溃窗口变成 ≤30 ms（账号类仍为零窗口）。所以配了 <code>/flush</code>，并且演练脚本 kill 前会先冲刷。回归全过——故障演练 12 条、多设备合并 14 条、注销 14 条、改密策略，一条没坏。</p>
-  <p><strong>但根子没动</strong>：不管合并得多好，每次落盘仍然是「把整个库序列化一遍」。50k 用户 6.9 MB 还能服务（连发 276 ms），再上一个数量级——50 万用户、70 MB——这条路会直接走死。真正的解是分片落盘（按用户分文件，只写脏的那一片），它会牵动备份、还原、坏档自愈这一整套已经验证过的东西，所以不能顺手改，得单独做一课。</p>
-
-  <h2 id="limit">六、这份账的可信度</h2>
+  <h2>代价与边界</h2>
   <ul>
-    <li>数据是同一脚本、同一机器、中位采样跑出来的，脚本随页面一起给了，能复跑。</li>
-    <li>测的是<strong>单进程 Node + 单 JSON 文件</strong>这个形态的上限，不代表换成数据库后的表现。</li>
-    <li>HTTP 走本机回环，不含网络延迟；真实弱网下客户端感知还要叠加第 23 课那套缓存逻辑。</li>
-    <li>没有真机，所以"手机上点一下打卡到服务端落盘"的端到端时延仍未测——这一层还是设备的事。</li>
+    <li>进度类写入崩溃窗口 ≤30 ms，账号类为零；演练脚本 kill 前先 <code>/flush</code>。</li>
+    <li>根子没动：每次落盘仍整库序列化。50 万用户、70 MB 这条路会走死，真解是分片——下一课。</li>
+    <li>只测单进程 + 单 JSON 的单机形态，走本机回环，不含网络延迟。</li>
   </ul>
 
-  <p class="footer-note">新增：<code>cloud/ops/bench.mjs</code>（三档容量 A/B）、<code>cloud/ops/burst.mjs</code>（突发写对照）；改动：<code>cloud/server.mjs</code> 的 saveNow/save 分级、读路径去写、会话定时清理、<code>/flush</code> 与 <code>/stats</code>。跑法：<code>node ops/bench.mjs --legacy &amp;&amp; node ops/bench.mjs</code>。</p>
+  <p class="footer-note"><code>ops/bench.mjs</code> 三档 A/B，<code>ops/burst.mjs</code> 突发对照；<code>BENCH_LEGACY=1</code> 退回旧行为做同脚本对照。</p>
 </main>
 
 <footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
