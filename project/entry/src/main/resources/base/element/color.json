@@ -21,6 +21,10 @@
       "value": "#2A6399"
     },
     {
+      "name": "brand_text",
+      "value": "#2A6399"
+    },
+    {
       "name": "brand_soft",
       "value": "#EEF3FA"
     },
@@ -41,6 +45,10 @@
       "value": "#B42318"
     },
     {
+      "name": "danger_text",
+      "value": "#B42318"
+    },
+    {
       "name": "danger_bg",
       "value": "#FDECEC"
     },
@@ -50,15 +58,15 @@
     },
     {
       "name": "warn_strong",
-      "value": "#D48806"
+      "value": "#955F04"
     },
     {
       "name": "ok",
-      "value": "#52C41A"
+      "value": "#337A10"
     },
     {
       "name": "divider",
-      "value": "#E4E3DD"
+      "value": "#CDCCC1"
     },
     {
       "name": "text_primary",
@@ -74,11 +82,11 @@
     },
     {
       "name": "text_muted",
-      "value": "#6B7280"
+      "value": "#585E6A"
     },
     {
       "name": "text_faint",
-      "value": "#9CA3AF"
+      "value": "#636B7A"
     },
     {
       "name": "text_on_brand",

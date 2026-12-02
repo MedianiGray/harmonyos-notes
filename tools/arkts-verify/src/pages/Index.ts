@@ -252,7 +252,7 @@ class Index {
                 .height(44)
                 .fontSize(12)
                 .backgroundColor($r('app.color.card_bg'))
-                .fontColor($r('app.color.brand'))
+                .fontColor($r('app.color.brand_text'))
                 .onClick(() => {
                   this.pageStack.pushPath({ name: 'login' });
                 })
@@ -261,7 +261,7 @@ class Index {
                 .height(44)
                 .fontSize(12)
                 .backgroundColor($r('app.color.card_bg'))
-                .fontColor($r('app.color.brand'))
+                .fontColor($r('app.color.brand_text'))
                 .onClick(() => {
                   this.pageStack.pushPath({ name: 'reminder' });
                 })
@@ -270,7 +270,7 @@ class Index {
                 .height(44)
                 .fontSize(12)
                 .backgroundColor($r('app.color.card_bg'))
-                .fontColor($r('app.color.brand'))
+                .fontColor($r('app.color.brand_text'))
                 .onClick(() => {
                   this.pageStack.pushPath({ name: 'sessions' });
                 })
@@ -279,7 +279,7 @@ class Index {
                 .height(44)
                 .fontSize(12)
                 .backgroundColor($r('app.color.card_bg'))
-                .fontColor($r('app.color.brand'))
+                .fontColor($r('app.color.brand_text'))
                 .onClick(() => {
                   this.syncFromOwnCloud();
                 })
@@ -288,7 +288,7 @@ class Index {
                 .height(44)
                 .fontSize(12)
                 .backgroundColor($r('app.color.card_bg'))
-                .fontColor($r('app.color.brand'))
+                .fontColor($r('app.color.brand_text'))
                 .onClick(() => {
                   this.pageStack.pushPath({ name: 'stats' });
                 })
@@ -303,7 +303,7 @@ class Index {
                   .height(44)
                   .fontSize(12)
                   .backgroundColor($r('app.color.brand_soft'))
-                  .fontColor($r('app.color.brand'))
+                  .fontColor($r('app.color.brand_text'))
                   .onClick(() => {
                     this.syncFromCloud();
                   })

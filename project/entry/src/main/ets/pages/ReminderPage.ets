@@ -170,7 +170,7 @@ export struct ReminderPage {
             .height(44)
             .fontSize(12)
             .backgroundColor($r('app.color.tint_neutral'))
-            .fontColor($r('app.color.brand'))
+            .fontColor($r('app.color.brand_text'))
             .onClick(() => {
               this.refresh();
             })
@@ -205,7 +205,7 @@ export struct ReminderPage {
           .height(44)
           .fontSize(13)
           .backgroundColor($r('app.color.card_bg'))
-          .fontColor($r('app.color.danger'))
+          .fontColor($r('app.color.danger_text'))
           .enabled(!this.busy)
           .onClick(() => {
             this.clearAll();
@@ -220,7 +220,7 @@ export struct ReminderPage {
           .height(44)
           .fontSize(13)
           .backgroundColor(this.taskRunning ? $r('app.color.danger_bg') : $r('app.color.tint_neutral'))
-          .fontColor(this.taskRunning ? $r('app.color.danger') : $r('app.color.brand'))
+          .fontColor(this.taskRunning ? $r('app.color.danger_text') : $r('app.color.brand_text'))
           .enabled(!this.busy)
           .onClick(() => {
             this.toggleTask();

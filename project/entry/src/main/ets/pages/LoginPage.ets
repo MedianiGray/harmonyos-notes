@@ -76,7 +76,7 @@ export struct LoginPage {
       .fontSize(12)
       .height(44)
       .textAlign(TextAlign.Center)
-      .fontColor(this.mode === value ? $r('app.color.text_on_brand') : $r('app.color.brand'))
+      .fontColor(this.mode === value ? $r('app.color.text_on_brand') : $r('app.color.brand_text'))
       .backgroundColor(this.mode === value ? $r('app.color.brand') : $r('app.color.card_bg'))
       .borderRadius(14)
       .padding({ left: 12, right: 12 })
@@ -110,7 +110,7 @@ export struct LoginPage {
               .height(44)
               .fontSize(12)
               .backgroundColor($r('app.color.danger_bg'))
-              .fontColor($r('app.color.danger'))
+              .fontColor($r('app.color.danger_text'))
               .onClick(() => {
                 this.doLogout();
               })
@@ -186,7 +186,7 @@ export struct LoginPage {
             .height(44)
             .fontSize(12)
             .backgroundColor($r('app.color.card_bg'))
-            .fontColor($r('app.color.brand'))
+            .fontColor($r('app.color.brand_text'))
             .width('100%')
             .onClick(() => {
               this.submit();

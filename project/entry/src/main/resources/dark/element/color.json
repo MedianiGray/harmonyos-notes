@@ -18,6 +18,10 @@
     },
     {
       "name": "brand",
+      "value": "#3671AC"
+    },
+    {
+      "name": "brand_text",
       "value": "#74B4E8"
     },
     {
@@ -38,6 +42,10 @@
     },
     {
       "name": "danger",
+      "value": "#B42318"
+    },
+    {
+      "name": "danger_text",
       "value": "#F27062"
     },
     {
@@ -58,7 +66,7 @@
     },
     {
       "name": "divider",
-      "value": "#2C2E31"
+      "value": "#3C3F43"
     },
     {
       "name": "text_primary",
@@ -78,7 +86,7 @@
     },
     {
       "name": "text_faint",
-      "value": "#71767C"
+      "value": "#898D93"
     },
     {
       "name": "text_on_brand",

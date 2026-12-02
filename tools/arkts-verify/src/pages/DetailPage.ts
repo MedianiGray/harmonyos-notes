@@ -117,7 +117,7 @@ export class DetailPage {
             .height(44)
             .fontSize(13)
             .backgroundColor($r('app.color.card_bg'))
-            .fontColor($r('app.color.brand'))
+            .fontColor($r('app.color.brand_text'))
             .onClick(() => {
               this.toggle();
             })

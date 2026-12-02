@@ -99,7 +99,7 @@ export struct SessionsPage {
             .height(44)
             .fontSize(12)
             .backgroundColor($r('app.color.card_bg'))
-            .fontColor($r('app.color.brand'))
+            .fontColor($r('app.color.brand_text'))
             .onClick(() => {
               this.load();
             })
@@ -129,7 +129,7 @@ export struct SessionsPage {
                   if (item.current) {
                     Text($r('app.string.sess_this'))
                       .fontSize(11)
-                      .fontColor($r('app.color.brand'))
+                      .fontColor($r('app.color.brand_text'))
                       .backgroundColor($r('app.color.brand_soft'))
                       .borderRadius(4)
                       .padding({ left: 6, right: 6, top: 2, bottom: 2 })
@@ -149,7 +149,7 @@ export struct SessionsPage {
                     .height(44)
                     .fontSize(12)
                     .backgroundColor(item.current ? $r('app.color.danger_bg') : $r('app.color.track'))
-                    .fontColor(item.current ? $r('app.color.danger') : $r('app.color.text_body'))
+                    .fontColor(item.current ? $r('app.color.danger_text') : $r('app.color.text_body'))
                     .onClick(() => {
                       this.kick(item);
                     })
@@ -181,7 +181,7 @@ export struct SessionsPage {
         Text($r('app.string.sess_danger'))
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.danger'))
+          .fontColor($r('app.color.danger_text'))
           .width('100%')
 
         if (!this.showDelete) {
@@ -189,7 +189,7 @@ export struct SessionsPage {
             .height(44)
             .fontSize(13)
             .backgroundColor($r('app.color.danger_bg'))
-            .fontColor($r('app.color.danger'))
+            .fontColor($r('app.color.danger_text'))
             .onClick(() => {
               this.showDelete = true;
               this.hasTip = false;
@@ -197,7 +197,7 @@ export struct SessionsPage {
         } else {
           Text($r('app.string.sess_delete_warn'))
             .fontSize(12)
-            .fontColor($r('app.color.danger'))
+            .fontColor($r('app.color.danger_text'))
             .width('100%')
           TextInput({ placeholder: $r('app.string.sess_ph_pw'), text: this.pw })
             .type(InputType.Password)

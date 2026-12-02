@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>40 · 对比度是算出来的 | 鸿蒙学习记录</title>
+<meta name="description" content="上一课把深色对比度留给真机。这一课用 WCAG 亮度公式把它算掉：63 个落位 × 2 套色板，首跑 3 条不合格，根因是一个色名干了两种活。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html">32</a><a href="lesson-33.html">33</a><a href="lesson-34.html">34</a><a href="lesson-35.html">35</a><a href="lesson-36.html">36</a><a href="lesson-37.html">37</a><a href="lesson-38.html">38</a><a href="lesson-39.html">39</a><a href="lesson-40.html" aria-current="page">40</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>对比度是算出来的</h1>
+  <p class="lead">上一课收尾写"深色对比度纸面估不出来，要眼睛和设备"。这句错了一半：两个纯色的比值是确定的数，有公式，能判。</p>
+
+  <div class="meta">
+    <span class="chip ok">126 个落位全算</span>
+    <span class="chip ok">首跑抓 3 条</span>
+    <span class="chip ok">反证 5 条</span>
+  </div>
+
+  <h2>判据先于颜色</h2>
+  <p>WCAG 2.1 两条线：正文与小字对背景 <strong>≥4.5:1</strong>（1.4.3），图标、进度条、控件边界 <strong>≥3:1</strong>（1.4.11）。算法固定——通道线性化后加权 0.2126／0.7152／0.0722 得相对亮度，两值加 0.05 相除。</p>
+  <p>守门判真实落位，不判任意两色：文字色只对它实际出现的底负责，组合表按代码里出现的配对取 63 对，×2 套色板。</p>
+
+  <h2>首跑抓到的东西</h2>
+  <table>
+    <tr><th>落位</th><th>比值</th><th>判</th></tr>
+    <tr><td>浅 <code>ok</code> #52C41A 在白卡片</td><td>2.27</td><td>&lt; 4.5</td></tr>
+    <tr><td>深 <code>brand</code> 作按钮底，白字压上</td><td>2.23</td><td>&lt; 4.5</td></tr>
+    <tr><td>浅 <code>text_faint</code> 在白卡片</td><td>2.54</td><td>&lt; 4.5</td></tr>
+    <tr><td>深 <code>divider</code> 在卡片</td><td>1.25</td><td>&lt; 1.5</td></tr>
+  </table>
+  <p>最要紧是 <code>ok</code>：它标"已完成"，13 号字，2.27 意味着浅色下这行绿字几乎读不出来——功能性颜色被做成了装饰。</p>
+
+  <h2>根因：一个名字干两种活</h2>
+  <p><code>brand</code> 既是"按钮的底"又是"链接的字"。浅色下一个深蓝够用；深色下底要够深、字要够亮，一个值满足不了两边。<code>danger</code> 同理。</p>
+  <p>改的是分层不是数值：<code>brand</code>／<code>danger</code> 只作底，新增 <code>brand_text</code>／<code>danger_text</code> 作字。19 行 <code>.fontColor</code> 按修饰器换过去，4 处 <code>.backgroundColor</code> 原地不动。色板 21 → 23 名，浅深仍一一对应。</p>
+  <p>同时调值：浅 <code>ok</code> → #337A10、<code>text_faint</code> → #636B7A、<code>divider</code> → #CDCCC1；深 <code>brand</code> → #3671AC（对卡片 3.34、白字压上 5.10）、<code>text_faint</code> → #898D93。</p>
+
+  <h2>结果</h2>
+  <p><code>ui-audit/color-contrast.mjs</code> <strong>127 PASS / 0 FAIL</strong>；反证 5 条全中：faint 退回旧值、深 brand 退回旧值、删一个深色角色、按钮白字改灰、分隔线淡到看不见，各自 exit 1。</p>
+  <p>代价付了：<code>text_muted</code> 与 <code>text_faint</code> 只差 0.6 亮度，层次靠字号与字重补；浅色分隔线比上一课明显更深。</p>
+  <p>构建 SUCCESSFUL，HAP 3,728,890 → <strong>3,729,215 B</strong>；类型检查 error=0 warning=0；快照 51 文件 4 PASS；包体 12 PASS·1 WARN。</p>
+
+  <h2>剩下要眼睛的</h2>
+  <p>公式只管纯色对纯色。渐变、阴影、半透明叠色、OLED 灰阶偏移、暗底字的实际粗细仍要设备——范围从"深色整体没验"缩到这几项，且都不影响编译、安装与合规。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
