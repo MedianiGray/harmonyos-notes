@@ -76,8 +76,8 @@ export struct LoginPage {
       .fontSize(12)
       .height(44)
       .textAlign(TextAlign.Center)
-      .fontColor(this.mode === value ? '#FFFFFF' : '#2A6399')
-      .backgroundColor(this.mode === value ? '#2A6399' : '#FFFFFF')
+      .fontColor(this.mode === value ? $r('app.color.text_on_brand') : $r('app.color.brand'))
+      .backgroundColor(this.mode === value ? $r('app.color.brand') : $r('app.color.card_bg'))
       .borderRadius(14)
       .padding({ left: 12, right: 12 })
       .onClick(() => {
@@ -104,13 +104,13 @@ export struct LoginPage {
               .width('100%')
             Text($r('app.string.login_memory_only'))
               .fontSize(12)
-              .fontColor('#6B7280')
+              .fontColor($r('app.color.text_muted'))
               .width('100%')
             Button($r('app.string.login_logout'))
               .height(44)
               .fontSize(12)
-              .backgroundColor('#FDECEC')
-              .fontColor('#B42318')
+              .backgroundColor($r('app.color.danger_bg'))
+              .fontColor($r('app.color.danger'))
               .onClick(() => {
                 this.doLogout();
               })
@@ -118,7 +118,7 @@ export struct LoginPage {
           .width('100%')
           .alignItems(HorizontalAlign.Start)
           .padding(12)
-          .backgroundColor('#FFFFFF')
+          .backgroundColor($r('app.color.card_bg'))
           .borderRadius(10)
         }
 
@@ -126,7 +126,7 @@ export struct LoginPage {
           TextInput({ placeholder: $r('app.string.login_ph_user'), text: this.user })
             .height(44)
             .fontSize(14)
-            .backgroundColor('#FFFFFF')
+            .backgroundColor($r('app.color.card_bg'))
             .borderRadius(8)
             .onChange((v: string) => {
               this.user = v;
@@ -137,7 +137,7 @@ export struct LoginPage {
           .type(InputType.Password)
           .height(44)
           .fontSize(14)
-          .backgroundColor('#FFFFFF')
+          .backgroundColor($r('app.color.card_bg'))
           .borderRadius(8)
           .onChange((v: string) => {
             this.password = v;
@@ -147,14 +147,14 @@ export struct LoginPage {
           TextInput({ placeholder: $r('app.string.login_ph_invite'), text: this.invite })
             .height(44)
             .fontSize(14)
-            .backgroundColor('#FFFFFF')
+            .backgroundColor($r('app.color.card_bg'))
             .borderRadius(8)
             .onChange((v: string) => {
               this.invite = v;
             })
           Text($r('app.string.login_invite_hint'))
             .fontSize(11)
-            .fontColor('#6B7280')
+            .fontColor($r('app.color.text_muted'))
             .width('100%')
         }
 
@@ -163,21 +163,21 @@ export struct LoginPage {
             .type(InputType.Password)
             .height(44)
             .fontSize(14)
-            .backgroundColor('#FFFFFF')
+            .backgroundColor($r('app.color.card_bg'))
             .borderRadius(8)
             .onChange((v: string) => {
               this.invite = v;
             })
           Text($r('app.string.login_change_hint'))
             .fontSize(11)
-            .fontColor('#6B7280')
+            .fontColor($r('app.color.text_muted'))
             .width('100%')
         }
 
         if (this.hasTip) {
           Text(this.tip)
             .fontSize(12)
-            .fontColor('#B45309')
+            .fontColor($r('app.color.warn'))
             .width('100%')
         }
 
@@ -185,8 +185,8 @@ export struct LoginPage {
           Button($r('app.string.common_retry'))
             .height(44)
             .fontSize(12)
-            .backgroundColor('#FFFFFF')
-            .fontColor('#2A6399')
+            .backgroundColor($r('app.color.card_bg'))
+            .fontColor($r('app.color.brand'))
             .width('100%')
             .onClick(() => {
               this.submit();
@@ -201,7 +201,7 @@ export struct LoginPage {
           .width('100%')
           .height(44)
           .fontSize(14)
-          .backgroundColor('#2A6399')
+          .backgroundColor($r('app.color.brand'))
           .enabled(!this.busy)
           .onClick(() => {
             this.submit();
@@ -209,7 +209,7 @@ export struct LoginPage {
 
         Text($r('app.string.login_ca_hint'))
           .fontSize(11)
-          .fontColor('#9CA3AF')
+          .fontColor($r('app.color.text_faint'))
           .width('100%')
       }
       .width('100%')
@@ -219,7 +219,7 @@ export struct LoginPage {
     }
     .title($r('app.string.login_title'))
     .hideTitleBar(false)
-    .backgroundColor('#F4F3EE')
+    .backgroundColor($r('app.color.page_bg'))
     .width('100%')
     .height('100%')
   }

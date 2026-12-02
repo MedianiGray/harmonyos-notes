@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>39 · 颜色不是一个值，是一个角色 | 鸿蒙学习记录</title>
+<meta name="description" content="105 处颜色全写死，系统深色模式开关对它完全无效。把颜色抽成 20 个语义角色、浅深两套，并加一条守门防止回退。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html">32</a><a href="lesson-33.html">33</a><a href="lesson-34.html">34</a><a href="lesson-35.html">35</a><a href="lesson-36.html">36</a><a href="lesson-37.html">37</a><a href="lesson-38.html">38</a><a href="lesson-39.html" aria-current="page">39</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>颜色不是一个值，是一个角色</h1>
+  <p class="lead">全站 105 处颜色都是字面量：<code>.fontColor('#6B7280')</code>、<code>.backgroundColor('#FFFFFF')</code>。系统的深色模式开关对这些字面量完全无效——夜里打开就是一整片白。</p>
+
+  <div class="meta">
+    <span class="chip ok">105 处 → 0</span>
+    <span class="chip ok">20 个语义色</span>
+    <span class="chip ok">反证 5 条</span>
+  </div>
+
+  <h2>同一个 #FFFFFF，两个角色</h2>
+  <p>替换的第一反应是"按颜色值批量换"，这一步会做错。同一个 <code>#FFFFFF</code>，出现在卡片背景上，深色下要变成 <code>#1B1C1E</code>；出现在品牌蓝按钮上的文字，深色下仍然是白的。按值替换会把按钮文字一起变深，读不清。</p>
+  <p>所以判据不是值，是<strong>角色</strong>——它在界面上干什么。<code>.fontColor()</code> 走文字色板，<code>.backgroundColor()</code> 走底色板，同一个值落在两张表里就是两个语义名。三元表达式里的两侧也要分别看角色。</p>
+
+  <h2>20 个角色</h2>
+  <p>最后收敛成这些：页面底 <code>page_bg</code>、卡片 <code>card_bg</code>／<code>card_bg_alt</code>、品牌 <code>brand</code> 与浅底 <code>brand_soft</code>、强调 <code>accent</code>、<code>tint_neutral</code>／<code>track</code>、危险 <code>danger</code> 与 <code>danger_bg</code>、警告 <code>warn</code>／<code>warn_strong</code>、成功 <code>ok</code>、分隔 <code>divider</code>、文字四档 <code>text_primary</code>／<code>text_body</code>／<code>text_soft</code>／<code>text_muted</code>／<code>text_faint</code>，以及品牌底上的 <code>text_on_brand</code>。</p>
+  <p><code>resources/base/element/color.json</code> 放浅色值，<code>resources/dark/element/color.json</code> 放深色值。系统切主题时，同一个 <code>$r('app.color.text_primary')</code> 自己会拿到对应那一套——代码里不需要写任何判断。</p>
+
+  <h2>守门</h2>
+  <p><code>ui-audit/color-hardcode.mjs</code> 判四件事：页面里不许有颜色字面量；引用的色名必须在色板里；浅深两套的色名必须一一对应（缺一个，那处在深色下就会静默沿用它浅色的值）；<code>dark/element/color.json</code> 必须存在。</p>
+  <p>反证 5 条：干净样本通过、字面量必红、引用色板外色名必红、深色缺色名必红、缺深色文件必红。</p>
+
+  <h2>结果</h2>
+  <p>替换 112 处（含三元与 <code>Divider</code>／<code>LoadingProgress</code> 的 <code>.color()</code>），剩最后一处嵌套三元手工改掉。现在 6 个页面引用 72 个色名，全部命中；字面量 0；两套色板各 21 个名字一致。</p>
+  <p>构建 BUILD SUCCESSFUL；HAP 3,720,007 → <strong>3,728,890 B</strong>（+8,883，两套 <code>color.json</code> 进包）；类型检查 error=0 warning=0；单测 105、Store 26、args 121/125、包体 12 PASS 不变；快照 51 文件 4 PASS。</p>
+
+  <h2>还没验的</h2>
+  <p>深色下的<strong>真实对比度</strong>纸面估不出来——我只能按"同一角色在暗底上仍可读"配值，身体验要眼睛和一台开着深色模式的设备。这是这一课唯一留给真机的事，而它不影响代码能不能编译、能不能装。</p>
+
+  <p class="footer-note">新增：<code>resources/dark/element/color.json</code>、<code>ui-audit/color-hardcode.mjs</code> 与 <code>color-hardcode-neg.mjs</code>；改动：6 个页面 105 处颜色改成语义色资源，<code>base/element/color.json</code> 从 1 个名字扩到 21 个。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

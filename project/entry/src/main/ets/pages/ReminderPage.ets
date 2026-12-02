@@ -134,7 +134,7 @@ export struct ReminderPage {
         Row({ space: 8 }) {
           Text($r('app.string.rem_label_daily'))
             .fontSize(13)
-            .fontColor('#4B5563')
+            .fontColor($r('app.color.text_soft'))
           TextInput({ text: this.hourText })
             .type(InputType.Number)
             .width(64)
@@ -146,7 +146,7 @@ export struct ReminderPage {
             })
           Text($r('app.string.rem_label_hour'))
             .fontSize(13)
-            .fontColor('#4B5563')
+            .fontColor($r('app.color.text_soft'))
           TextInput({ text: this.minuteText })
             .type(InputType.Number)
             .width(64)
@@ -158,26 +158,26 @@ export struct ReminderPage {
             })
           Text($r('app.string.rem_label_minute'))
             .fontSize(13)
-            .fontColor('#4B5563')
+            .fontColor($r('app.color.text_soft'))
         }
         .width('100%')
 
         Row({ space: 8 }) {
           Text(trArgs(this.ctx(), $r('app.string.rem_perm_line'), [this.permLabel()]))
             .fontSize(13)
-            .fontColor('#374151')
+            .fontColor($r('app.color.text_body'))
           Button($r('app.string.rem_btn_check'))
             .height(44)
             .fontSize(12)
-            .backgroundColor('#EEF2F7')
-            .fontColor('#2A6399')
+            .backgroundColor($r('app.color.tint_neutral'))
+            .fontColor($r('app.color.brand'))
             .onClick(() => {
               this.refresh();
             })
           Button($r('app.string.rem_btn_ask'))
             .height(44)
             .fontSize(12)
-            .backgroundColor('#2A6399')
+            .backgroundColor($r('app.color.brand'))
             .enabled(!this.busy)
             .onClick(() => {
               this.ask();
@@ -187,14 +187,14 @@ export struct ReminderPage {
 
         Text(trArgs(this.ctx(), $r('app.string.rem_registered_line'), [this.registered]))
           .fontSize(13)
-          .fontColor('#374151')
+          .fontColor($r('app.color.text_body'))
           .width('100%')
 
         Button($r('app.string.rem_btn_register'))
           .width('100%')
           .height(44)
           .fontSize(14)
-          .backgroundColor('#2A6399')
+          .backgroundColor($r('app.color.brand'))
           .enabled(!this.busy)
           .onClick(() => {
             this.register();
@@ -204,14 +204,14 @@ export struct ReminderPage {
           .width('100%')
           .height(44)
           .fontSize(13)
-          .backgroundColor('#FFFFFF')
-          .fontColor('#B42318')
+          .backgroundColor($r('app.color.card_bg'))
+          .fontColor($r('app.color.danger'))
           .enabled(!this.busy)
           .onClick(() => {
             this.clearAll();
           })
 
-        Divider().strokeWidth(1).color('#E5E7EB')
+        Divider().strokeWidth(1).color($r('app.color.divider'))
 
         Button(this.taskRunning
           ? $r('app.string.rem_btn_task_stop')
@@ -219,8 +219,8 @@ export struct ReminderPage {
           .width('100%')
           .height(44)
           .fontSize(13)
-          .backgroundColor(this.taskRunning ? '#FDECEC' : '#EEF2F7')
-          .fontColor(this.taskRunning ? '#B42318' : '#2A6399')
+          .backgroundColor(this.taskRunning ? $r('app.color.danger_bg') : $r('app.color.tint_neutral'))
+          .fontColor(this.taskRunning ? $r('app.color.danger') : $r('app.color.brand'))
           .enabled(!this.busy)
           .onClick(() => {
             this.toggleTask();
@@ -229,13 +229,13 @@ export struct ReminderPage {
         if (this.hasTip) {
           Text(this.tip)
             .fontSize(12)
-            .fontColor('#B45309')
+            .fontColor($r('app.color.warn'))
             .width('100%')
         }
 
         Text($r('app.string.rem_hint_agent'))
           .fontSize(11)
-          .fontColor('#9CA3AF')
+          .fontColor($r('app.color.text_faint'))
           .width('100%')
       }
       .width('100%')
@@ -245,7 +245,7 @@ export struct ReminderPage {
     }
     .title($r('app.string.rem_title'))
     .hideTitleBar(false)
-    .backgroundColor('#F4F3EE')
+    .backgroundColor($r('app.color.page_bg'))
     .width('100%')
     .height('100%')
   }

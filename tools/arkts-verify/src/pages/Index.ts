@@ -235,7 +235,7 @@ class Index {
               .width('100%')
             Text(trArgs(this.ctx(), $r('app.string.idx_done_of'), [this.doneIds.length, this.items.length]))
               .fontSize(12)
-              .fontColor('#6B7280')
+              .fontColor($r('app.color.text_muted'))
               .width('100%')
           }))
           .alignItems(HorizontalAlign.Start)
@@ -251,8 +251,8 @@ class Index {
               Button(isLoggedIn() ? loggedUser() : tr(this.ctx(), $r('app.string.idx_btn_account')))
                 .height(44)
                 .fontSize(12)
-                .backgroundColor('#FFFFFF')
-                .fontColor('#2A6399')
+                .backgroundColor($r('app.color.card_bg'))
+                .fontColor($r('app.color.brand'))
                 .onClick(() => {
                   this.pageStack.pushPath({ name: 'login' });
                 })
@@ -260,8 +260,8 @@ class Index {
               Button($r('app.string.idx_btn_reminder'))
                 .height(44)
                 .fontSize(12)
-                .backgroundColor('#FFFFFF')
-                .fontColor('#2A6399')
+                .backgroundColor($r('app.color.card_bg'))
+                .fontColor($r('app.color.brand'))
                 .onClick(() => {
                   this.pageStack.pushPath({ name: 'reminder' });
                 })
@@ -269,8 +269,8 @@ class Index {
               Button($r('app.string.idx_btn_devices'))
                 .height(44)
                 .fontSize(12)
-                .backgroundColor('#FFFFFF')
-                .fontColor('#2A6399')
+                .backgroundColor($r('app.color.card_bg'))
+                .fontColor($r('app.color.brand'))
                 .onClick(() => {
                   this.pageStack.pushPath({ name: 'sessions' });
                 })
@@ -278,8 +278,8 @@ class Index {
               Button($r('app.string.idx_btn_cloud'))
                 .height(44)
                 .fontSize(12)
-                .backgroundColor('#FFFFFF')
-                .fontColor('#2A6399')
+                .backgroundColor($r('app.color.card_bg'))
+                .fontColor($r('app.color.brand'))
                 .onClick(() => {
                   this.syncFromOwnCloud();
                 })
@@ -287,8 +287,8 @@ class Index {
               Button($r('app.string.idx_btn_stats'))
                 .height(44)
                 .fontSize(12)
-                .backgroundColor('#FFFFFF')
-                .fontColor('#2A6399')
+                .backgroundColor($r('app.color.card_bg'))
+                .fontColor($r('app.color.brand'))
                 .onClick(() => {
                   this.pageStack.pushPath({ name: 'stats' });
                 })
@@ -297,13 +297,13 @@ class Index {
                 LoadingProgress()
                   .width(24)
                   .height(24)
-                  .color('#4A90D9')
+                  .color($r('app.color.accent'))
               } else {
                 Button($r('app.string.idx_btn_sync'))
                   .height(44)
                   .fontSize(12)
-                  .backgroundColor('#EEF3FA')
-                  .fontColor('#2A6399')
+                  .backgroundColor($r('app.color.brand_soft'))
+                  .fontColor($r('app.color.brand'))
                   .onClick(() => {
                     this.syncFromCloud();
                   })
@@ -318,8 +318,8 @@ class Index {
         // 第 5 课：搜索框
         Search({ value: this.keyword, placeholder: tr(this.ctx(), $r('app.string.idx_search_ph')) })
           .height(36)
-          .placeholderColor('#9CA3AF')
-          .backgroundColor('#FFFFFF')
+          .placeholderColor($r('app.color.text_faint'))
+          .backgroundColor($r('app.color.card_bg'))
           .onChange((v: string) => {
             this.keyword = v;
           })
@@ -328,10 +328,10 @@ class Index {
         if (this.hasTip) {
           Text(this.tip)
             .fontSize(12)
-            .fontColor('#6B7280')
+            .fontColor($r('app.color.text_muted'))
             .width('100%')
             .padding(8)
-            .backgroundColor('#FFFFFF')
+            .backgroundColor($r('app.color.card_bg'))
             .borderRadius(8)
             .margin({ bottom: 8 })
         }
@@ -339,7 +339,7 @@ class Index {
         if (this.hasExtra) {
           Text(this.tipExtra)
             .fontSize(11)
-            .fontColor('#6B7280')
+            .fontColor($r('app.color.text_muted'))
             .width('100%')
             .padding({ left: 8, right: 8, bottom: 8 })
         }
@@ -347,7 +347,7 @@ class Index {
         if (this.visible().length === 0) {
           Text(trArgs(this.ctx(), $r('app.string.idx_no_match'), [this.keyword]))
             .fontSize(13)
-            .fontColor('#9CA3AF')
+            .fontColor($r('app.color.text_faint'))
             .width('100%')
             .padding(24)
             .textAlign(TextAlign.Center)
@@ -363,7 +363,7 @@ class Index {
                       .width('100%')
                     Text(trArgs(this.ctx(), $r('app.string.idx_item_meta'), [it.chapter, it.minutes]))
                       .fontSize(12)
-                      .fontColor('#6B7280')
+                      .fontColor($r('app.color.text_muted'))
                       .width('100%')
                   }))
                   .alignItems(HorizontalAlign.Start)
@@ -371,7 +371,7 @@ class Index {
 
                   Text(this.doneIds.includes(it.id) ? tr(this.ctx(), $r('app.string.idx_done')) : '›')
                     .fontSize(this.doneIds.includes(it.id) ? 12 : 22)
-                    .fontColor(this.doneIds.includes(it.id) ? '#52C41A' : '#9CA3AF')
+                    .fontColor(this.doneIds.includes(it.id) ? $r('app.color.ok') : $r('app.color.text_faint'))
                 }))
                 .width('100%')
                 .padding(14)
@@ -402,7 +402,7 @@ class Index {
     .title($r('app.string.idx_page_title'))
     .titleMode(NavigationTitleMode.Mini)
     .mode(NavigationMode.Stack)
-    .backgroundColor('#F4F3EE')
+    .backgroundColor($r('app.color.page_bg'))
     .width('100%')
     .height('100%')
   }

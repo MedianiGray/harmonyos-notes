@@ -70,7 +70,7 @@ export class DetailPage {
       __ui(Column({ space: 14 }), (() => {
         Text(this.item.chapter)
           .fontSize(12)
-          .fontColor('#6B7280')
+          .fontColor($r('app.color.text_muted'))
           .width('100%')
 
         Text(this.item.title)
@@ -80,17 +80,17 @@ export class DetailPage {
 
         Text(this.item.desc)
           .fontSize(14)
-          .fontColor('#4B5563')
+          .fontColor($r('app.color.text_soft'))
           .lineHeight(22)
           .width('100%')
 
         __ui(Row({ space: 10 }), (() => {
           Text($r('app.string.detail_est_minutes', this.item.minutes))
             .fontSize(12)
-            .fontColor('#6B7280')
+            .fontColor($r('app.color.text_muted'))
           Text(this.done ? $r('app.string.detail_done') : $r('app.string.detail_undone'))
             .fontSize(12)
-            .fontColor(this.done ? '#52C41A' : '#D48806')
+            .fontColor(this.done ? $r('app.color.ok') : $r('app.color.warn_strong'))
         }))
         .width('100%')
 
@@ -99,7 +99,7 @@ export class DetailPage {
           : (this.done ? $r('app.string.detail_uncheck') : $r('app.string.detail_check')))
           .width('100%')
           .height(44)
-          .backgroundColor('#4A90D9')
+          .backgroundColor($r('app.color.accent'))
           .onClick(() => {
             this.toggle();
           })
@@ -107,7 +107,7 @@ export class DetailPage {
         if (this.errText !== '') {
           Text(this.errText)
             .fontSize(12)
-            .fontColor('#B45309')
+            .fontColor($r('app.color.warn'))
             .width('100%')
         }
 
@@ -116,8 +116,8 @@ export class DetailPage {
             .width('100%')
             .height(44)
             .fontSize(13)
-            .backgroundColor('#FFFFFF')
-            .fontColor('#2A6399')
+            .backgroundColor($r('app.color.card_bg'))
+            .fontColor($r('app.color.brand'))
             .onClick(() => {
               this.toggle();
             })
@@ -126,8 +126,8 @@ export class DetailPage {
         Button($r('app.string.detail_back'))
           .width('100%')
           .height(44)
-          .backgroundColor('#EEF3FA')
-          .fontColor('#1A1B1C')
+          .backgroundColor($r('app.color.brand_soft'))
+          .fontColor($r('app.color.text_primary'))
           .onClick(() => {
             // 出栈，触发首页的 onPop 回调
             this.stack.pop();
@@ -139,6 +139,6 @@ export class DetailPage {
       .alignItems(HorizontalAlign.Start)
     }))
     .title(this.item.title)
-    .backgroundColor('#F4F3EE')
+    .backgroundColor($r('app.color.page_bg'))
   }
 }

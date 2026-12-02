@@ -1,0 +1,88 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#111213"
+    },
+    {
+      "name": "page_bg",
+      "value": "#111213"
+    },
+    {
+      "name": "card_bg",
+      "value": "#1B1C1E"
+    },
+    {
+      "name": "card_bg_alt",
+      "value": "#202225"
+    },
+    {
+      "name": "brand",
+      "value": "#74B4E8"
+    },
+    {
+      "name": "brand_soft",
+      "value": "#17222C"
+    },
+    {
+      "name": "accent",
+      "value": "#7CB9EC"
+    },
+    {
+      "name": "tint_neutral",
+      "value": "#1F2125"
+    },
+    {
+      "name": "track",
+      "value": "#232527"
+    },
+    {
+      "name": "danger",
+      "value": "#F27062"
+    },
+    {
+      "name": "danger_bg",
+      "value": "#2A1A19"
+    },
+    {
+      "name": "warn",
+      "value": "#E0A05C"
+    },
+    {
+      "name": "warn_strong",
+      "value": "#E8B25C"
+    },
+    {
+      "name": "ok",
+      "value": "#5BD23F"
+    },
+    {
+      "name": "divider",
+      "value": "#2C2E31"
+    },
+    {
+      "name": "text_primary",
+      "value": "#E8E9EA"
+    },
+    {
+      "name": "text_body",
+      "value": "#B4B8BE"
+    },
+    {
+      "name": "text_soft",
+      "value": "#AEB2B8"
+    },
+    {
+      "name": "text_muted",
+      "value": "#8D9298"
+    },
+    {
+      "name": "text_faint",
+      "value": "#71767C"
+    },
+    {
+      "name": "text_on_brand",
+      "value": "#FFFFFF"
+    }
+  ]
+}

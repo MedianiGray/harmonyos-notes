@@ -16,16 +16,16 @@ export struct StatsPage {
           Text(String(overallPercent(this.items, this.doneIds)) + '%')
             .fontSize(40)
             .fontWeight(FontWeight.Bold)
-            .fontColor('#1A1B1C')
+            .fontColor($r('app.color.text_primary'))
           Text($r('app.string.stats_done', this.doneIds.length, this.items.length))
             .fontSize(12)
-            .fontColor('#6B7280')
+            .fontColor($r('app.color.text_muted'))
           Stack({ alignContent: Alignment.Start }) {
-            Row().width('100%').height(8).backgroundColor('#E4E3DD').borderRadius(4)
+            Row().width('100%').height(8).backgroundColor($r('app.color.divider')).borderRadius(4)
             Row()
               .width(overallPercent(this.items, this.doneIds) + '%')
               .height(8)
-              .backgroundColor('#4A90D9')
+              .backgroundColor($r('app.color.accent'))
               .borderRadius(4)
           }
           .width('100%')
@@ -34,7 +34,7 @@ export struct StatsPage {
         .width('100%')
         .alignItems(HorizontalAlign.Start)
 
-        Divider().color('#E4E3DD')
+        Divider().color($r('app.color.divider'))
 
         Text($r('app.string.stats_section'))
           .fontSize(14)
@@ -44,7 +44,7 @@ export struct StatsPage {
         if (this.items.length === 0) {
           Text($r('app.string.stats_empty'))
             .fontSize(13)
-            .fontColor('#9CA3AF')
+            .fontColor($r('app.color.text_faint'))
             .width('100%')
         } else {
           ForEach(chapterStats(this.items, this.doneIds), (s: ChapterStat) => {
@@ -52,20 +52,20 @@ export struct StatsPage {
               Row() {
                 Text(s.chapter)
                   .fontSize(13)
-                  .fontColor('#4B5563')
+                  .fontColor($r('app.color.text_soft'))
                   .layoutWeight(1)
                 Text(s.done + ' / ' + s.total + '  ·  ' + s.percent + '%')
                   .fontSize(12)
-                  .fontColor('#6B7280')
+                  .fontColor($r('app.color.text_muted'))
               }
               .width('100%')
 
               Stack({ alignContent: Alignment.Start }) {
-                Row().width('100%').height(6).backgroundColor('#F0EEE8').borderRadius(3)
+                Row().width('100%').height(6).backgroundColor($r('app.color.card_bg_alt')).borderRadius(3)
                 Row()
                   .width(s.percent + '%')
                   .height(6)
-                  .backgroundColor(s.percent === 100 ? '#52C41A' : '#4A90D9')
+                  .backgroundColor(s.percent === 100 ? $r('app.color.ok') : $r('app.color.accent'))
                   .borderRadius(3)
               }
               .width('100%')
@@ -77,8 +77,8 @@ export struct StatsPage {
         Button($r('app.string.common_back'))
           .width('100%')
           .height(44)
-          .backgroundColor('#EEF3FA')
-          .fontColor('#1A1B1C')
+          .backgroundColor($r('app.color.brand_soft'))
+          .fontColor($r('app.color.text_primary'))
           .onClick(() => {
             this.stack.pop();
           })
@@ -89,6 +89,6 @@ export struct StatsPage {
       .alignItems(HorizontalAlign.Start)
     }
     .title($r('app.string.stats_title'))
-    .backgroundColor('#F4F3EE')
+    .backgroundColor($r('app.color.page_bg'))
   }
 }

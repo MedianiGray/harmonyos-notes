@@ -93,13 +93,13 @@ export struct SessionsPage {
         Row() {
           Text(trArgs(this.ctx(), $r('app.string.sess_count'), [this.list.length]))
             .fontSize(13)
-            .fontColor('#6B7280')
+            .fontColor($r('app.color.text_muted'))
             .layoutWeight(1)
           Button($r('app.string.sess_refresh'))
             .height(44)
             .fontSize(12)
-            .backgroundColor('#FFFFFF')
-            .fontColor('#2A6399')
+            .backgroundColor($r('app.color.card_bg'))
+            .fontColor($r('app.color.brand'))
             .onClick(() => {
               this.load();
             })
@@ -109,12 +109,12 @@ export struct SessionsPage {
         if (this.hasTip) {
           Text(this.tip)
             .fontSize(12)
-            .fontColor('#B45309')
+            .fontColor($r('app.color.warn'))
             .width('100%')
         }
 
         if (this.loading) {
-          LoadingProgress().width(28).height(28).color('#4A90D9')
+          LoadingProgress().width(28).height(28).color($r('app.color.accent'))
         }
 
         List({ space: 10 }) {
@@ -129,8 +129,8 @@ export struct SessionsPage {
                   if (item.current) {
                     Text($r('app.string.sess_this'))
                       .fontSize(11)
-                      .fontColor('#2A6399')
-                      .backgroundColor('#EEF3FA')
+                      .fontColor($r('app.color.brand'))
+                      .backgroundColor($r('app.color.brand_soft'))
                       .borderRadius(4)
                       .padding({ left: 6, right: 6, top: 2, bottom: 2 })
                   }
@@ -141,15 +141,15 @@ export struct SessionsPage {
                     ? trArgs(this.ctx(), $r('app.string.sess_active_with_ip'), [item.ip, this.ago(item.lastSeen)])
                     : trArgs(this.ctx(), $r('app.string.sess_active'), [this.ago(item.lastSeen)]))
                   .fontSize(12)
-                  .fontColor('#6B7280')
+                  .fontColor($r('app.color.text_muted'))
                   .width('100%')
 
                 Row() {
                   Button(item.current ? $r('app.string.sess_btn_out_here') : $r('app.string.sess_btn_kick'))
                     .height(44)
                     .fontSize(12)
-                    .backgroundColor(item.current ? '#FDECEC' : '#F3F4F6')
-                    .fontColor(item.current ? '#B42318' : '#374151')
+                    .backgroundColor(item.current ? $r('app.color.danger_bg') : $r('app.color.track'))
+                    .fontColor(item.current ? $r('app.color.danger') : $r('app.color.text_body'))
                     .onClick(() => {
                       this.kick(item);
                     })
@@ -160,7 +160,7 @@ export struct SessionsPage {
               .width('100%')
               .alignItems(HorizontalAlign.Start)
               .padding(12)
-              .backgroundColor('#FFFFFF')
+              .backgroundColor($r('app.color.card_bg'))
               .borderRadius(10)
             }
           }, (item: SessionInfo) => item.sid)
@@ -172,24 +172,24 @@ export struct SessionsPage {
         if (this.list.length === 0 && !this.loading) {
           Text($r('app.string.sess_empty'))
             .fontSize(12)
-            .fontColor('#6B7280')
+            .fontColor($r('app.color.text_muted'))
             .width('100%')
         }
 
-        Divider().color('#E2DFD6').width('100%')
+        Divider().color($r('app.color.divider')).width('100%')
 
         Text($r('app.string.sess_danger'))
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
-          .fontColor('#B42318')
+          .fontColor($r('app.color.danger'))
           .width('100%')
 
         if (!this.showDelete) {
           Button($r('app.string.sess_btn_delete'))
             .height(44)
             .fontSize(13)
-            .backgroundColor('#FDECEC')
-            .fontColor('#B42318')
+            .backgroundColor($r('app.color.danger_bg'))
+            .fontColor($r('app.color.danger'))
             .onClick(() => {
               this.showDelete = true;
               this.hasTip = false;
@@ -197,13 +197,13 @@ export struct SessionsPage {
         } else {
           Text($r('app.string.sess_delete_warn'))
             .fontSize(12)
-            .fontColor('#B42318')
+            .fontColor($r('app.color.danger'))
             .width('100%')
           TextInput({ placeholder: $r('app.string.sess_ph_pw'), text: this.pw })
             .type(InputType.Password)
             .height(40)
             .fontSize(13)
-            .backgroundColor('#FFFFFF')
+            .backgroundColor($r('app.color.card_bg'))
             .onChange((v: string) => {
               this.pw = v;
             })
@@ -211,8 +211,8 @@ export struct SessionsPage {
             Button($r('app.string.sess_btn_cancel'))
               .height(44)
               .fontSize(12)
-              .backgroundColor('#F3F4F6')
-              .fontColor('#374151')
+              .backgroundColor($r('app.color.track'))
+              .fontColor($r('app.color.text_body'))
               .onClick(() => {
                 this.showDelete = false;
                 this.pw = '';
@@ -221,8 +221,8 @@ export struct SessionsPage {
               .height(44)
               .fontSize(12)
               .enabled(!this.deleting)
-              .backgroundColor('#B42318')
-              .fontColor('#FFFFFF')
+              .backgroundColor($r('app.color.danger'))
+              .fontColor($r('app.color.text_on_brand'))
               .onClick(() => {
                 this.doDelete();
               })
@@ -238,7 +238,7 @@ export struct SessionsPage {
     }
     .title($r('app.string.sess_title'))
     .hideTitleBar(false)
-    .backgroundColor('#F4F3EE')
+    .backgroundColor($r('app.color.page_bg'))
     .width('100%')
     .height('100%')
   }
