@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>35 · 按钮高 28 px，手指点不中 | 鸿蒙学习记录</title>
+<meta name="description" content="全站 20 个按钮低于 44 px 可点下限，最小 28；六个操作按钮在 360 宽屏上会溢出，改为横滑。顺带修正一个把注释当文案统计的门。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html">32</a><a href="lesson-33.html">33</a><a href="lesson-34.html">34</a><a href="lesson-35.html" aria-current="page">35</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>按钮高 28 px，手指点不中</h1>
+  <p class="lead">上一轮把错误接进了界面，但界面本身有个更基础的问题：全站 20 个按钮的点击区都低于 44 px，最小的只有 28。这不是审美，是点不点得到。</p>
+
+  <div class="meta">
+    <span class="chip ok">23 个按钮 ≥ 44</span>
+    <span class="chip ok">反证 5 条</span>
+    <span class="chip ok">门自己算错数</span>
+  </div>
+
+  <h2>为什么是 44</h2>
+  <p>手指点击区的通行下限是 44 px（WCAG 2.5.5 与 Apple HIG 都指向这个量级）。低于它，单手握持、走路、戴手套时就会点偏——这不是"难看"，是"用不了"。</p>
+  <p>写了个守门 <code>ui-audit/target-size.mjs</code>：扫每个页面的 <code>Button</code>，读它的 <code>.height()</code>，低于 44 就 FAIL、以非零退出；没写高度的给 WARN（按钮会按内容撑开，约 40）。</p>
+
+  <h2>跑出来：20 个全都不够</h2>
+  <p>第一次跑，23 个按钮里 20 个低于 44：会话页的行内操作 28、提醒页两个 30、首页六个 32、登录页两个 32 加主按钮 42、详情页重试 36。没有一个达标。</p>
+  <p>统一改到 44。改完 23 通过、0 警告、0 失败。会话页那行"踢出"按钮变高了，行也随之变高——接受，因为原来 28 px 的按钮点三次能中一次。</p>
+
+  <h2>顺手发现：六个按钮会挤出屏幕</h2>
+  <p>高度改完就该问宽度。首页顶部一行并排六个操作按钮，按 12 号字、中文字宽 1 em、按钮默认左右内边距 16 vp、间隔 8 估算：两个字的按钮约 56 vp，"账号"登录后显示用户名会到 80 上下，合计约 364 vp——比常见的 360 宽屏还宽一点。宽度不够时它不会换行，只会挤或裁。</p>
+  <p>改法是把这排按钮从标题行里拿出来，包一层横向 <code>Scroll</code>：窄屏可以滑，宽屏一次看全。这不是补救，是承认"一行放不下六个"。</p>
+
+  <h2>门自己算错了数</h2>
+  <p>结构守门里有一行统计"页面硬编码中文串"，一直报 43 处，改完这轮变 44——可我一个新文案都没加。查下去是正则 <code>'[^']*[中文][^']*'</code> 没排除换行，跨行贪婪匹配，把注释里的中文也吃进去了。加上 <code>\n</code> 排除后，真实数字是 <strong>17 处</strong>。</p>
+  <p>这条不影响任何 PASS/FAIL 判据，但它说明一件事：<strong>门里的统计量也要能被质疑</strong>，否则它会一直给你一个看起来在变、其实没意义的数字。</p>
+
+  <h2>结果与还没验的</h2>
+  <p>可点区 23 PASS；反证 5 条（30 px 必红、43 px 仍红、44 px 通过、未写高度给 WARN、同行三个按钮各自检查）；结构守门与快照漂移复跑通过；单测 105、<code>args-check</code> 121/125 不变；HAP 3,716,748 B（+466 B）。</p>
+  <p>还没验：44 px 只是"点得到"，不是"好点"——真实手感要手、要设备；横向滚动条在小屏上的可发现性（用户知不知道能滑）也没法靠代码判断。</p>
+
+  <p class="footer-note">新增：<code>tools/ui-audit/target-size.mjs</code> 与 <code>target-size-neg.mjs</code>；改动：6 个页面的按钮高度统一到 44、首页操作区改为横向 Scroll、<code>audit.mjs</code> 的硬编码统计排除跨行匹配。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

@@ -104,7 +104,7 @@ export struct LoginPage {
               .fontColor('#6B7280')
               .width('100%')
             Button($r('app.string.login_logout'))
-              .height(32)
+              .height(44)
               .fontSize(12)
               .backgroundColor('#FDECEC')
               .fontColor('#B42318')
@@ -180,7 +180,7 @@ export struct LoginPage {
 
         if (this.canRetry) {
           Button($r('app.string.common_retry'))
-            .height(32)
+            .height(44)
             .fontSize(12)
             .backgroundColor('#FFFFFF')
             .fontColor('#2A6399')
@@ -196,7 +196,7 @@ export struct LoginPage {
             ? $r('app.string.login_btn_register')
             : (this.mode === 'change' ? $r('app.string.login_btn_change') : $r('app.string.login_btn_login'))))
           .width('100%')
-          .height(42)
+          .height(44)
           .fontSize(14)
           .backgroundColor('#2A6399')
           .enabled(!this.busy)

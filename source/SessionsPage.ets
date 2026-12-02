@@ -96,7 +96,7 @@ export struct SessionsPage {
             .fontColor('#6B7280')
             .layoutWeight(1)
           Button($r('app.string.sess_refresh'))
-            .height(30)
+            .height(44)
             .fontSize(12)
             .backgroundColor('#FFFFFF')
             .fontColor('#2A6399')
@@ -146,7 +146,7 @@ export struct SessionsPage {
 
                 Row() {
                   Button(item.current ? $r('app.string.sess_btn_out_here') : $r('app.string.sess_btn_kick'))
-                    .height(28)
+                    .height(44)
                     .fontSize(12)
                     .backgroundColor(item.current ? '#FDECEC' : '#F3F4F6')
                     .fontColor(item.current ? '#B42318' : '#374151')
@@ -186,7 +186,7 @@ export struct SessionsPage {
 
         if (!this.showDelete) {
           Button($r('app.string.sess_btn_delete'))
-            .height(34)
+            .height(44)
             .fontSize(13)
             .backgroundColor('#FDECEC')
             .fontColor('#B42318')
@@ -209,7 +209,7 @@ export struct SessionsPage {
             })
           Row({ space: 10 }) {
             Button($r('app.string.sess_btn_cancel'))
-              .height(32)
+              .height(44)
               .fontSize(12)
               .backgroundColor('#F3F4F6')
               .fontColor('#374151')
@@ -218,7 +218,7 @@ export struct SessionsPage {
                 this.pw = '';
               })
             Button(this.deleting ? $r('app.string.sess_btn_deleting') : $r('app.string.sess_btn_confirm'))
-              .height(32)
+              .height(44)
               .fontSize(12)
               .enabled(!this.deleting)
               .backgroundColor('#B42318')

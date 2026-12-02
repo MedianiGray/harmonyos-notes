@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T00:25:40.020Z",
+  "generatedAt": "2026-12-02T00:30:21.341Z",
   "pages": {
     "DetailPage": {
       "components": [
@@ -39,13 +39,15 @@
         "10:Column",
         "12:Text",
         "12:Text",
-        "10:Button",
-        "10:Button",
-        "10:Button",
-        "10:Button",
-        "10:Button",
-        "12:LoadingProgress",
-        "12:Button",
+        "8:Scroll",
+        "10:Row",
+        "14:Button",
+        "14:Button",
+        "14:Button",
+        "14:Button",
+        "14:Button",
+        "16:LoadingProgress",
+        "16:Button",
         "8:Search",
         "10:Text",
         "10:Text",
@@ -58,14 +60,14 @@
         "20:Text",
         "18:Text"
       ],
-      "componentsCount": 30,
+      "componentsCount": 32,
       "onClick": 7,
       "onChange": 1,
       "onSubmit": 0,
       "onAppear": 0,
       "pushPath": 6,
       "pop": 1,
-      "lines": 402
+      "lines": 407
     },
     "LoginPage": {
       "components": [

@@ -238,72 +238,77 @@ struct Index {
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
-          Button(isLoggedIn() ? loggedUser() : tr(this.ctx(), $r('app.string.idx_btn_account')))
-            .height(32)
-            .fontSize(12)
-            .backgroundColor('#FFFFFF')
-            .fontColor('#2A6399')
-            .margin({ right: 8 })
-            .onClick(() => {
-              this.pageStack.pushPath({ name: 'login' });
-            })
+        }
+        .width('100%')
+        .margin({ bottom: 8 })
 
-          Button($r('app.string.idx_btn_reminder'))
-            .height(32)
-            .fontSize(12)
-            .backgroundColor('#FFFFFF')
-            .fontColor('#2A6399')
-            .margin({ right: 8 })
-            .onClick(() => {
-              this.pageStack.pushPath({ name: 'reminder' });
-            })
+        // 头部操作区：窄屏必须能横滑，否则六个按钮会挤出屏幕
+        Scroll() {
+          Row({ space: 8 }) {
+              Button(isLoggedIn() ? loggedUser() : tr(this.ctx(), $r('app.string.idx_btn_account')))
+                .height(44)
+                .fontSize(12)
+                .backgroundColor('#FFFFFF')
+                .fontColor('#2A6399')
+                .onClick(() => {
+                  this.pageStack.pushPath({ name: 'login' });
+                })
 
-          Button($r('app.string.idx_btn_devices'))
-            .height(32)
-            .fontSize(12)
-            .backgroundColor('#FFFFFF')
-            .fontColor('#2A6399')
-            .margin({ right: 8 })
-            .onClick(() => {
-              this.pageStack.pushPath({ name: 'sessions' });
-            })
+              Button($r('app.string.idx_btn_reminder'))
+                .height(44)
+                .fontSize(12)
+                .backgroundColor('#FFFFFF')
+                .fontColor('#2A6399')
+                .onClick(() => {
+                  this.pageStack.pushPath({ name: 'reminder' });
+                })
 
-          Button($r('app.string.idx_btn_cloud'))
-            .height(32)
-            .fontSize(12)
-            .backgroundColor('#FFFFFF')
-            .fontColor('#2A6399')
-            .margin({ right: 8 })
-            .onClick(() => {
-              this.syncFromOwnCloud();
-            })
+              Button($r('app.string.idx_btn_devices'))
+                .height(44)
+                .fontSize(12)
+                .backgroundColor('#FFFFFF')
+                .fontColor('#2A6399')
+                .onClick(() => {
+                  this.pageStack.pushPath({ name: 'sessions' });
+                })
 
-          Button($r('app.string.idx_btn_stats'))
-            .height(32)
-            .fontSize(12)
-            .backgroundColor('#FFFFFF')
-            .fontColor('#2A6399')
-            .margin({ right: 8 })
-            .onClick(() => {
-              this.pageStack.pushPath({ name: 'stats' });
-            })
+              Button($r('app.string.idx_btn_cloud'))
+                .height(44)
+                .fontSize(12)
+                .backgroundColor('#FFFFFF')
+                .fontColor('#2A6399')
+                .onClick(() => {
+                  this.syncFromOwnCloud();
+                })
 
-          if (this.syncing) {
-            LoadingProgress()
-              .width(24)
-              .height(24)
-              .color('#4A90D9')
-          } else {
-            Button($r('app.string.idx_btn_sync'))
-              .height(32)
-              .fontSize(12)
-              .backgroundColor('#EEF3FA')
-              .fontColor('#2A6399')
-              .onClick(() => {
-                this.syncFromCloud();
-              })
+              Button($r('app.string.idx_btn_stats'))
+                .height(44)
+                .fontSize(12)
+                .backgroundColor('#FFFFFF')
+                .fontColor('#2A6399')
+                .onClick(() => {
+                  this.pageStack.pushPath({ name: 'stats' });
+                })
+
+              if (this.syncing) {
+                LoadingProgress()
+                  .width(24)
+                  .height(24)
+                  .color('#4A90D9')
+              } else {
+                Button($r('app.string.idx_btn_sync'))
+                  .height(44)
+                  .fontSize(12)
+                  .backgroundColor('#EEF3FA')
+                  .fontColor('#2A6399')
+                  .onClick(() => {
+                    this.syncFromCloud();
+                  })
+              }
           }
         }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
         .width('100%')
         .margin({ bottom: 8 })
 

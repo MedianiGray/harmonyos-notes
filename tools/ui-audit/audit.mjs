@@ -157,7 +157,8 @@ for (const n of pageNames) {
 let hardCoded = 0, rUsed = 0;
 for (const f of etsFiles(ETS)) {
   const src = read(f);
-  hardCoded += (src.match(/'[^']*[\u4e00-\u9fa5][^']*'/g) || []).length;
+  // 排除换行：不加 \n 的话跨行贪婪匹配，会把注释里的中文也当成硬编码文案（之前就多算了 20 多处）
+  hardCoded += (src.match(/'[^'\n]*[\u4e00-\u9fa5][^'\n]*'/g) || []).length;
   rUsed += (src.match(/\$r\s*\(\s*'app\./g) || []).length;
 }
 console.log(`INFO  页面硬编码中文串 ${hardCoded} 处，$r 资源引用 ${rUsed} 处，string.json 共 ${strings.size} 条`);
