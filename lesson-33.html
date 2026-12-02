@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>33 · 错误码不是一句「网络错误」 | 鸿蒙学习记录</title>
+<meta name="description" content="断网、超时、证书、协议四类失败揉成一句，用户以为是服务器崩了；码值取自 SDK 注释原文。另加墙钟校正：退后台唤醒 Date.now() 会跳。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html">32</a><a href="lesson-33.html" aria-current="page">33</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>错误码不是一句「网络错误」</h1>
+  <p class="lead">上一课把「服务端病了」和「身份被判死」分开了。但更底下一层还有一个大杂烩：<code>catch (e)</code> 里什么码都揉成一句「网络错误」。断网、超时、证书配错、协议不对，在这句话里长得一模一样。</p>
+
+  <div class="meta">
+    <span class="chip ok">仿真 19 条</span>
+    <span class="chip ok">单测 98 条</span>
+    <span class="chip ok">6 类错误码</span>
+  </div>
+
+  <h2>为什么要分</h2>
+  <p>四种失败对应的动作完全不同：断网该提示用户开流量、超时该稍后重试、证书不认是配置问题（重试一辈子也不会好）、协议不正常说明版本对不上。揉成一句，用户只能猜，我也只能瞎试。</p>
+  <p>码值不是我编的，逐条对着 SDK 的 <code>@ohos.net.http.d.ts</code> 里 <code>BusinessError</code> 注释抄：2300006 解析主机失败、2300007 连不上服务器、2300028 超时、2300060 对端证书无效、2300077 CA 证书不存在或读不到。</p>
+
+  <table>
+    <tr><th>类</th><th>代表码</th><th>能重试吗</th></tr>
+    <tr><td>断网</td><td>2300005 / 06 / 07 / 55 / 56</td><td>能</td></tr>
+    <tr><td>超时</td><td>2300028</td><td>能</td></tr>
+    <tr><td>证书</td><td>2300058 / 59 / 60 / 77</td><td>不能，得改配置</td></tr>
+    <tr><td>协议</td><td>2300008 / 16 / 52 / 61</td><td>不能</td></tr>
+    <tr><td>资源</td><td>2300023 / 25 / 26 / 27</td><td>不能</td></tr>
+  </table>
+
+  <h2>分类要能传到界面</h2>
+  <p>只给一句人话不够——界面还得知道「要不要给重试按钮」。所以抛的不是裸 <code>Error</code>，而是 <code>NetFail</code>：带上 <code>code</code>、<code>kind</code>、<code>retryable</code>。这样重试按钮的显示条件就是 <code>retryable</code>，不必在页面里再抄一遍码表。</p>
+  <p>这一改动了 mock 测试的断言：原来断言错误消息里含 <code>ECONNRESET</code>，现在消息被归一成「网络错误（0）」，原始信息只能从 <code>code</code> 追溯。断言跟着改成验分类，不是验字符串。</p>
+
+  <h2>另一件事：钟会跳</h2>
+  <p>手机退到后台再回来、用户手动改了时间，<code>Date.now()</code> 就会跳。往前跳只是提前续签（无害），往回调最麻烦——令牌实际已过期，客户端却以为还早，于是带着废票去请求，撞 401，再被判死。</p>
+  <p>办法是拿单调钟当尺子：<code>getUptime(STARTUP)</code> 从开机起累加、含深睡时间，不受改时间影响。记下「墙钟 + 单调钟」这一对基准，之后每次取时间都比一次，差超过 60 秒就改用单调钟推算。正常走时仍用墙钟，只在跳变时接管。</p>
+
+  <h2>结果与还没验的</h2>
+  <p>单测 69 → 98 条（新增错误码分类 9 条、可重试判定 5 条、文案 2 条、<code>NetFail</code> 属性 4 条、墙钟校正 9 条）；仿真 16 → 19 条（断网不清凭证、报文带码、恢复后同一会话可用）；mock 14 条、合并 15 条、存储 21、卡片 21 全过；HAP +11,563 B；类型检查 0/0。</p>
+  <p>顺带修掉一个门的问题：类型检查脚本原来只降级 <code>arkts/*.d.ets</code> 里的 <code>@interface</code>，这次引入 <code>@kit.BasicServicesKit</code> 后连 <code>api/@ohos.annotation.d.ets</code> 也被拉进来，六个语法错误。把降级范围扩到 <code>api/</code> 即 0/0。</p>
+  <p>还没验：证书类错误只有真机能真抛出来（现在只有分类表，没有一次真实的 2300060）；休眠唤醒后的 <code>getUptime</code> 是否真的含深睡，也得设备来答。</p>
+
+  <p class="footer-note">新增：<code>logic/NetFail.ets</code>（分类 + <code>NetFail</code> 错误类 + <code>ClockSync</code>）、<code>tools/mock/mock-basicservices.ts</code>；改动：<code>CloudClient</code> 的 <code>request</code> 归一错误、<code>ensureAccess</code> 改用校正后的时间、<code>applyPair</code> 对齐时钟基准。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

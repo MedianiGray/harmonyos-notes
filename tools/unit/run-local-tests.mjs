@@ -18,7 +18,7 @@ if (!existsSync(TSC)) {
 }
 
 const out = mkdtempSync(join(tmpdir(), 'logic-unit-'))
-const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets', 'ProgressMerge.ets', 'OfflineLogic.ets', 'AuthFlow.ets']
+const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets', 'ProgressMerge.ets', 'OfflineLogic.ets', 'AuthFlow.ets', 'NetFail.ets']
 const tscRun = spawnSync(process.execPath, [
   TSC, '--target', 'ES2021', '--module', 'commonjs', '--moduleResolution', 'node',
   '--skipLibCheck', '--strict', '--outDir', out, ...files.map(f => join(LOGIC_DIR, f))
@@ -35,6 +35,7 @@ const W = await import(pathToFileURL(join(out, 'WidgetLogic.js')).href)
 const M = await import(pathToFileURL(join(out, 'ProgressMerge.js')).href)
 const O = await import(pathToFileURL(join(out, 'OfflineLogic.js')).href)
 const A = await import(pathToFileURL(join(out, 'AuthFlow.js')).href)
+const N = await import(pathToFileURL(join(out, 'NetFail.js')).href)
 
 const H = 3600 * 1000
 const MIN = 60 * 1000
@@ -171,6 +172,51 @@ eq('auth_401_token_changed_skip', A.shouldRefreshAfter401('t1', 't2'), false)
   const t0 = Date.now()
   await g.idle()
   eq('auth_idle_returns_immediately', Date.now() - t0 < 50, true)
+}
+
+// —— 网络错误归一：码值取自 SDK @ohos.net.http.d.ts，断网/超时/证书/协议不能混成一类
+eq('net_resolve_offline', N.classifyNetError(2300006), 'offline')
+eq('net_connect_offline', N.classifyNetError(2300007), 'offline')
+eq('net_timeout', N.classifyNetError(2300028), 'timeout')
+eq('net_peer_cert_tls', N.classifyNetError(2300060), 'tls')
+eq('net_ca_missing_tls', N.classifyNetError(2300077), 'tls')
+eq('net_bad_response_protocol', N.classifyNetError(2300008), 'protocol')
+eq('net_oom_resource', N.classifyNetError(2300027), 'resource')
+eq('net_internal_unknown', N.classifyNetError(2300999), 'unknown')
+eq('net_unlisted_unknown', N.classifyNetError(12345), 'unknown')
+
+eq('net_retry_offline', N.isRetryableNetError(2300006), true)
+eq('net_retry_timeout', N.isRetryableNetError(2300028), true)
+eq('net_no_retry_tls', N.isRetryableNetError(2300060), false)
+eq('net_no_retry_protocol', N.isRetryableNetError(2300008), false)
+eq('net_no_retry_resource', N.isRetryableNetError(2300027), false)
+
+eq('net_desc_offline_has_code', N.describeNetError(2300006).indexOf('2300006') >= 0, true)
+eq('net_desc_tls_word', N.describeNetError(2300060).indexOf('证书') >= 0, true)
+
+{
+  const e = new N.NetFail(2300006)
+  eq('net_err_code', e.code, 2300006)
+  eq('net_err_kind', e.kind, 'offline')
+  eq('net_err_retryable', e.retryable, true)
+  eq('net_err_message_human', e.message.indexOf('网络不通') >= 0, true)
+}
+
+// —— 墙钟校正：退后台唤醒、手动改时间会让 Date.now() 跳，用 uptime 兜
+{
+  const c = new N.ClockSync()
+  eq('clock_no_base_uses_wall', c.now(1000, 500, 60000), 1000)
+  c.mark(1000, 500)
+  eq('clock_no_drift', c.drift(1000, 500), 0)
+  // 墙钟多走 10 分钟、单调钟没动：判定为被调快
+  eq('clock_forward_jump_detected', c.jumped(1000 + 600000, 500, 60000), true)
+  eq('clock_forward_now_from_tick', c.now(1000 + 600000, 500, 60000), 1000)
+  eq('clock_small_drift_ok', c.jumped(1000 + 5000, 500, 60000), false)
+  eq('clock_small_drift_uses_wall', c.now(1000 + 5000, 500, 60000), 6000)
+  // 墙钟被往回调：这里最容易把过期令牌当成还早
+  eq('clock_backward_jump_detected', c.jumped(1000 - 3600000, 500 + 1000, 60000), true)
+  eq('clock_backward_now_from_tick', c.now(1000 - 3600000, 500 + 1000, 60000), 2000)
+  eq('clock_normal_advance', c.now(1000 + 900000, 500 + 900000, 60000), 901000)
 }
 
 console.log(`\n${pass} PASS · ${fail} FAIL（源：${LOGIC_DIR}）`)

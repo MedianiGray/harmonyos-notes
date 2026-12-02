@@ -18,9 +18,12 @@ writeFileSync(join(out, 'tsconfig.json'), JSON.stringify({
   compilerOptions: {
     target: 'ES2021', module: 'commonjs', moduleResolution: 'node', strict: true,
     skipLibCheck: true, esModuleInterop: true, outDir: out,
-    paths: { '@kit.NetworkKit': [join(HERE, 'mock-http.ts')] }
+    paths: {
+      '@kit.NetworkKit': [join(HERE, 'mock-http.ts')],
+      '@kit.BasicServicesKit': [join(HERE, 'mock-basicservices.ts')]
+    }
   },
-  include: [CLIENT, MERGE, join(HERE, 'mock-http.ts')]
+  include: [CLIENT, MERGE, join(HERE, 'mock-http.ts'), join(HERE, 'mock-basicservices.ts')]
 }));
 
 const built = spawnSync(process.execPath, [TSC, '-p', join(out, 'tsconfig.json')], { encoding: 'utf8' });
@@ -28,6 +31,11 @@ if (built.status !== 0) { console.error(built.stdout, built.stderr); process.exi
 
 const nm = join(out, 'node_modules', '@kit.NetworkKit');
 mkdirSync(nm, { recursive: true });
+mkdirSync(join(out, 'node_modules', '@kit.BasicServicesKit'), { recursive: true });
+writeFileSync(join(out, 'node_modules', '@kit.BasicServicesKit', 'package.json'), JSON.stringify({
+  name: '@kit.BasicServicesKit',
+  main: join(out, 'verify-src', 'tools', 'mock', 'mock-basicservices.js')
+}));
 writeFileSync(join(nm, 'package.json'), JSON.stringify({ name: '@kit.NetworkKit', main: join(out, 'verify-src', 'tools', 'mock', 'mock-http.js') }));
 
 const mock = await import(pathToFileURL(join(out, 'verify-src', 'tools', 'mock', 'mock-http.js')).href);

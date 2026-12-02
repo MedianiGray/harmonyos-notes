@@ -13,7 +13,7 @@ TSC="$SDK/build-tools/ets-loader/node_modules/typescript/bin/tsc"
 [ -d "$SRC" ] || { echo "找不到源码目录：$SRC（用 SRC= 指定）"; exit 4; }
 
 # 0) SDK 自带的 ArkTS 注解语法（@interface）普通 TS 解析不了，就地降级（幂等）
-sed -i -e 's/export @interface/export interface/g' -e 's/@interface/interface/g' "$SDK"/arkts/*.d.ets 2>/dev/null || true
+sed -i -e 's/export @interface/export interface/g' -e 's/@interface/interface/g' "$SDK"/arkts/*.d.ets "$SDK"/api/*.d.ets 2>/dev/null || true
 
 sed "s|__SDK__|$SDK|g" "$HERE/tsconfig.template.json" > "$HERE/tsconfig.json"
 
@@ -34,7 +34,7 @@ place CloudClient common/CloudClient
 place SessionsPage pages/SessionsPage
 place LoginPage pages/LoginPage
 place Reminder common/Reminder
-for lf in VersionRule ReminderLogic ProgressLogic WidgetLogic ProgressMerge OfflineLogic AuthFlow; do
+for lf in VersionRule ReminderLogic ProgressLogic WidgetLogic ProgressMerge OfflineLogic AuthFlow NetFail; do
   node "$HERE/convert.mjs" "$SRC/logic/$lf.ets" "$HERE/src/logic" >/dev/null
 done
 place ReminderPage pages/ReminderPage
@@ -63,6 +63,7 @@ place WidgetCard widget/pages/WidgetCard
   printf "export * from './logic/ProgressMerge';\n"
   printf "export * from './logic/OfflineLogic';\n"
   printf "export * from './logic/AuthFlow';\n"
+  printf "export * from './logic/NetFail';\n"
 } > "$HERE/src/libcommon.ts"
 
 # 3) 跑检查

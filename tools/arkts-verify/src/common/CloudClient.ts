@@ -1,6 +1,8 @@
 import { http } from '@kit.NetworkKit';
+import { BusinessError, systemDateTime } from '@kit.BasicServicesKit';
 import { mergeDoneIds, needsResend, MergeResult } from '../logic/ProgressMerge';
 import { RefreshGate, needsRefresh, classifyAuthFailure, shouldRefreshAfter401, AuthFailKind } from '../logic/AuthFlow';
+import { NetFail, ClockSync } from '../logic/NetFail';
 
 // 自建云的客户端。真实 AGC 把这里换成 CloudFoundation Kit（cloudFunction / cloudDB / cloudStorage），
 // 调用形态一致：一次请求 → 结构化返回 → 失败有明确错误码。鉴权那层 AGC 由 SDK 托管，本文件可整段删。
@@ -84,6 +86,21 @@ let currentUser: string = '';
 let accessExp: number = 0;
 // 被吊销（被踢、改密、全设备下线）后不再自动重登，必须用户重新输密码
 let revoked: boolean = false;
+// 墙钟校正：退后台、手动改时间都会让 Date.now() 跳，用 uptime 兜住
+const clock: ClockSync = new ClockSync();
+
+function tickNow(): number {
+  try {
+    return systemDateTime.getUptime(systemDateTime.TimeType.STARTUP);
+  } catch (e) {
+    return 0; // 拿不到就退回纯墙钟，不因为一个时间接口挂了就登不上
+  }
+}
+
+// 统一出口：墙钟跳了就按单调钟推算
+function nowMs(): number {
+  return clock.now(Date.now(), tickNow(), 60000);
+}
 
 interface HttpResult {
   code: number;
@@ -124,7 +141,10 @@ async function request(path: string, payload: string, bearer: string, method?: h
     const r: HttpResult = { code: resp.responseCode, text: resp.result as string };
     return r;
   } catch (e) {
-    throw e as Error;
+    // http 抛的是 BusinessError：分清断网/超时/证书，别让它冒充"服务端不认我"
+    const be: BusinessError = e as BusinessError;
+    const code: number = be.code === undefined ? 0 : be.code;
+    throw new NetFail(code);
   } finally {
     if (req !== null) {
       req.destroy();
@@ -138,6 +158,7 @@ function applyPair(pair: TokenPair): void {
   currentUser = pair.user;
   accessExp = pair.expiresAt;
   revoked = false;
+  clock.mark(Date.now(), tickNow()); // 拿到新票时对齐一次基准
 }
 
 function clearAuth(): void {
@@ -241,7 +262,7 @@ async function ensureAccess(): Promise<string> {
   if (revoked) {
     throw new Error('会话已被吊销，请重新登录');
   }
-  const now: number = Date.now();
+  const now: number = nowMs();
   if (!needsRefresh(access, accessExp, now, 60000)) {
     return access;
   }

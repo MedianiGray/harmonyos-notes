@@ -20,6 +20,7 @@ const mkServer = () => {
   const s = {
     refreshCalls: 0,
     rejectAll: false,
+    down: false,     // true 时任何请求都抛网络错误，模拟断网/超时
     refreshFail: 0, // 非 0 时 refresh 返回这个状态码，模拟 502/503
     seq: 0,
     login() {
@@ -92,6 +93,7 @@ const mkClient = (srv, gate) => {
     const sent = sentAccess !== undefined ? sentAccess : bearer
     stats.requests += 1
     await sleep(1)
+    if (srv.down) throw new Error('网络不通（2300007），检查连接后重试')
     if (srv.check(bearer) === 401) {
       if (retried) {
         st.access = ''; st.refresh = ''; st.exp = 0; st.revoked = true
@@ -230,6 +232,20 @@ console.log(`模式：${LEGACY ? '旧（无在途去重）' : '新（RefreshGate
   const before = srv.refreshCalls
   check('同时 401 只换一次票', before === 1, 'refresh=' + before)
   check('两个请求都成功、未误判吊销', okN === 2 && !c.state().revoked, `成功 ${okN}/2, revoked=${c.state().revoked}`)
+}
+
+// 12 断网/超时（http 抛异常，不是返回码）：凭证必须留着，用户只是网络不好
+{
+  const srv = mkServer(), c = mkClient(srv, !LEGACY); c.login()
+  srv.down = true
+  let msg = ''
+  try { await c.call('/db/progress') } catch (e) { msg = e.message }
+  check('断网不清凭证、不置 revoked', c.state().refresh !== '' && !c.state().revoked, `refresh=${c.state().refresh}, revoked=${c.state().revoked}`)
+  check('断网报文带错误码', /2300007/.test(msg), msg)
+  srv.down = false
+  let out = ''
+  try { out = await c.call('/db/progress') } catch (e) { out = 'ERR:' + e.message }
+  check('网络恢复后同一会话可继续用', out === 'ok', out)
 }
 
 console.log(`\n${pass} PASS · ${fail} FAIL`)

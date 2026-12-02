@@ -25,10 +25,11 @@ writeFileSync(tsconfig, JSON.stringify({
     outDir: out,
     baseUrl: out,
     paths: {
-      '@kit.NetworkKit': [join(HERE, 'mock-http.ts')]
+      '@kit.NetworkKit': [join(HERE, 'mock-http.ts')],
+      '@kit.BasicServicesKit': [join(HERE, 'mock-basicservices.ts')]
     }
   },
-  include: [CLIENT, join(HERE, 'mock-http.ts')]
+  include: [CLIENT, join(HERE, 'mock-http.ts'), join(HERE, 'mock-basicservices.ts')]
 }));
 
 const built = spawnSync(process.execPath, [TSC, '-p', tsconfig], { encoding: 'utf8' });
@@ -39,6 +40,11 @@ if (built.status !== 0) {
 
 // tsc 不重写 path-mapped 的裸模块名，用 node_modules 把 @kit.NetworkKit 接到编译出的 mock 上
 const nm = join(out, 'node_modules', '@kit.NetworkKit');
+mkdirSync(join(out, 'node_modules', '@kit.BasicServicesKit'), { recursive: true });
+writeFileSync(join(out, 'node_modules', '@kit.BasicServicesKit', 'package.json'), JSON.stringify({
+  name: '@kit.BasicServicesKit',
+  main: join(out, 'verify-src', 'tools', 'mock', 'mock-basicservices.js')
+}));
 mkdirSync(nm, { recursive: true });
 writeFileSync(join(nm, 'package.json'), JSON.stringify({
   name: '@kit.NetworkKit',
@@ -106,7 +112,14 @@ check('retry_exactly_once', n === 3, 'calls=' + n);
 // 5) 网络错误
 mock.setHandler(() => Promise.reject(new Error('ECONNRESET')));
 threw = false;
-try { await client.cloudToggle(3); } catch (e) { threw = true; check('network_error_message', (e.message || '').includes('ECONNRESET')); }
+try {
+  await client.cloudToggle(3);
+} catch (e) {
+  threw = true;
+  // 归一之后不再把底层原文抛给用户，改成分类文案；原始错误仍可通过 code 追溯
+  check('network_error_message', (e.message || '').includes('网络'));
+  check('network_error_kind', e.kind === 'unknown' && e.retryable === true, 'kind=' + e.kind + ' retry=' + e.retryable);
+}
 check('network_error_propagates', threw);
 
 // 6) 被吊销：401 后 refresh 也 401，不自动重登

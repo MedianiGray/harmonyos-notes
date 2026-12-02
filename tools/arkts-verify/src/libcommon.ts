@@ -13,3 +13,4 @@ export * from './logic/WidgetLogic';
 export * from './logic/ProgressMerge';
 export * from './logic/OfflineLogic';
 export * from './logic/AuthFlow';
+export * from './logic/NetFail';
