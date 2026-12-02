@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>38 · 两个实例一起写，同一片只剩一个人 | 鸿蒙学习记录</title>
+<meta name="description" content="单进程假设不是注释里的一句话，是内存态 DB 加整片覆盖写。让两个实例共享一份库真跑，同分片两个用户只剩一个；顺带抓出新用户首次落盘写成空对象的缺陷。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html">32</a><a href="lesson-33.html">33</a><a href="lesson-34.html">34</a><a href="lesson-35.html">35</a><a href="lesson-36.html">36</a><a href="lesson-37.html">37</a><a href="lesson-38.html" aria-current="page">38</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>两个实例一起写，同一片只剩一个人</h1>
+  <p class="lead">云侧的"单进程"不是一句注释，它是三个具体假设：库在内存里、落盘是整片覆盖、谁也不知道对面还有一个人在写。把两个实例指向同一份库真跑一遍，损失是可见的。</p>
+
+  <div class="meta">
+    <span class="chip ok">双实例 12 PASS</span>
+    <span class="chip ok">抓出丢数据缺陷</span>
+    <span class="chip ok">演练 16 PASS</span>
+  </div>
+
+  <h2>怎么让它现形</h2>
+  <p>给 <code>server.mjs</code> 加了两个环境变量 <code>DB_FILE</code> 与 <code>STORE_DIR</code>，两个进程就能指向同一份库。<code>REPLICA_LOCK=0</code> 关掉锁，专门跑实验组。</p>
+  <p>关键在于挑一对<strong>同分片</strong>的用户名：<code>sha256(uid)</code> 前两位相同，就会落到同一个 <code>users-xx.json</code>。测试先穷举出这样一对，再让 A 写甲、B 写乙，两边各自 flush。</p>
+  <p>结果：磁盘上那个分片文件里只剩一个 uid，另一个人的进度被整片覆盖，<strong>彻底没了</strong>。原因很朴素——<code>writeShard</code> 是拿自己内存里的 <code>DB.users</code> 反查这一片的所有人、拼成一个新对象整个写出去，它不知道对面已经写过别人。</p>
+
+  <h2>顺带抓出一个单进程也会中的缺陷</h2>
+  <p>实验里分片文件第一次读出来是空对象，我以为是双写，查下去不是：<code>markUser</code> 只把片标脏，<strong>没把 uid 登记进 <code>shardIndex</code></strong>。而 <code>writeShard</code> 正是按 <code>shardIndex</code> 反查的——新用户第一次落盘，写出去的是一个 <code>{}</code>。</p>
+  <p>也就是说：内存里有、磁盘上没有，进程一重启，这个用户的进度就没了。<strong>这跟几个实例无关，单进程也中</strong>。</p>
+  <p>回查线上：13 个账号里 5 个在分片里查不到，都是演练造的 <code>nbr_*</code>／<code>del_*</code>／<code>sim*</code> 账号；主账号 <code>qzy</code> 的记录在。修法是 <code>markUser</code> 里先 <code>indexAdd(uid)</code> 再标脏。修完在真服务上注册一个探针账号、写进度、flush，分片里确实出现该 uid 与 <code>[3,7]</code>；注销后分片自动清空。</p>
+
+  <h2>锁：宁可起不来，不可双写</h2>
+  <p>多副本这条路这一层走不通，那就别让它悄悄走。启动时取一把"单写者锁"：拿到就服务，拿不到就打印原因并以退出码 2 结束。真服务上实测——第二个实例起不来，日志写明 <code>另一个实例正在使用同一份库</code>。</p>
+  <p>锁文件的位置踩了个坑：最初放在数据目录里，结果演练沙箱是<strong>整目录拷一份</strong>，锁跟着被拷走，里面是活着的 pid，新实例误判成"已有实例在跑"，演练首跑直接 4 条 FAIL。改放 <code>/tmp</code>、按数据目录绝对路径的哈希命名，拷贝就不会带走它。</p>
+  <p>第二层校验也给上：pid 会被系统复用，只看"进程活着"会误拒无关进程，所以再读一次 <code>/proc/&lt;pid&gt;/cmdline</code>，确认那确实是个 <code>server.mjs</code>。上次被强杀留下的僵尸锁（pid 已不存在）会被接管，不至于一次崩溃就永久起不来。</p>
+
+  <h2>这一层的边界</h2>
+  <p>锁只是止损，<strong>不是多副本</strong>。要做到两个实例真的同时服务，得把"内存态 + 整片覆盖"换成带并发控制的存储——数据库行锁、或每片独立版本号 + 合并写。这一层现在明确只支持单写者，写在启动日志里，也写在拒绝信息里。</p>
+  <p>复跑：双实例 12 PASS；故障演练 16；巡检 11；进度合并 14；注销 14；并发续签 8。客户端本轮没改，HAP 不变。</p>
+
+  <p class="footer-note">改动：<code>server.mjs</code> 加 <code>DB_FILE</code>／<code>STORE_DIR</code> 可配、单写者锁（<code>/tmp</code> 哈希命名 + cmdline 校验 + 僵尸接管）、<code>markUser</code> 补 <code>indexAdd</code>、TLS 监听失败不再拖垮进程；新增 <code>ops/multi-replica-test.mjs</code>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>
