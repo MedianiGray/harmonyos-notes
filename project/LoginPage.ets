@@ -1,0 +1,226 @@
+import { common } from '@kit.AbilityKit';
+import { login, register, logout, changePassword, isLoggedIn, loggedUser, isRevoked, tr, hintOf, ErrorHint } from 'libcommon';
+
+// 账号页：登录 / 注册 / 改密三态合一。包体里不再有任何硬编码密码
+@Component
+export struct LoginPage {
+  stack: NavPathStack = new NavPathStack();
+  @State mode: string = 'login';
+  @State user: string = '';
+  @State password: string = '';
+  @State invite: string = '';
+  @State tip: ResourceStr = '';
+  @State hasTip: boolean = false;
+  @State busy: boolean = false;
+  @State who: string = '';
+  @State logged: boolean = false;
+  // 网络类错误才给重试按钮：密码错了重试只是让人重复犯错
+  @State canRetry: boolean = false;
+
+  aboutToAppear(): void {
+    this.who = loggedUser();
+    this.logged = isLoggedIn();
+    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
+    if (isRevoked()) {
+      this.tip = $r('app.string.login_tip_revoked');
+      this.hasTip = true;
+    }
+  }
+
+  async submit(): Promise<void> {
+    this.busy = true;
+    this.hasTip = false;
+    this.canRetry = false;
+    try {
+      if (this.mode === 'register') {
+        await register(this.user, this.password, this.invite);
+        this.tip = $r('app.string.login_tip_registered');
+        this.hasTip = true;
+        this.mode = 'login';
+      } else if (this.mode === 'change') {
+        await changePassword(this.password, this.invite);
+        this.tip = $r('app.string.login_tip_changed');
+        this.hasTip = true;
+        this.mode = 'login';
+      } else {
+        await login(this.user, this.password);
+        this.logged = true;
+        this.who = loggedUser();
+        this.tip = $r('app.string.login_tip_ok');
+        this.hasTip = true;
+        this.stack.pop();
+      }
+    } catch (e) {
+      const h: ErrorHint = hintOf(e as Error);
+      this.tip = h.text;
+      this.canRetry = h.retryable;
+      this.hasTip = true;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async doLogout(): Promise<void> {
+    await logout();
+    this.logged = false;
+    this.who = '';
+    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
+    this.tip = $r('app.string.login_tip_logout');
+    this.hasTip = true;
+  }
+
+  @Builder
+  ModeChip(label: ResourceStr, value: string) {
+    // 这三个 chip 挂的是 onClick，不是 Button：同样吃手指，所以同样要 44 的可点区
+    Text(label)
+      .fontSize(12)
+      .height(44)
+      .textAlign(TextAlign.Center)
+      .fontColor(this.mode === value ? '#FFFFFF' : '#2A6399')
+      .backgroundColor(this.mode === value ? '#2A6399' : '#FFFFFF')
+      .borderRadius(14)
+      .padding({ left: 12, right: 12 })
+      .onClick(() => {
+        this.mode = value;
+        this.hasTip = false;
+      })
+  }
+
+  build() {
+    NavDestination() {
+      Column({ space: 14 }) {
+        Row({ space: 8 }) {
+          this.ModeChip($r('app.string.login_tab_login'), 'login')
+          this.ModeChip($r('app.string.login_tab_register'), 'register')
+          this.ModeChip($r('app.string.login_tab_change'), 'change')
+        }
+        .width('100%')
+
+        if (this.logged) {
+          Column({ space: 8 }) {
+            Text($r('app.string.login_current_who', this.who))
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .width('100%')
+            Text($r('app.string.login_memory_only'))
+              .fontSize(12)
+              .fontColor('#6B7280')
+              .width('100%')
+            Button($r('app.string.login_logout'))
+              .height(44)
+              .fontSize(12)
+              .backgroundColor('#FDECEC')
+              .fontColor('#B42318')
+              .onClick(() => {
+                this.doLogout();
+              })
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .padding(12)
+          .backgroundColor('#FFFFFF')
+          .borderRadius(10)
+        }
+
+        if (this.mode !== 'change') {
+          TextInput({ placeholder: $r('app.string.login_ph_user'), text: this.user })
+            .height(44)
+            .fontSize(14)
+            .backgroundColor('#FFFFFF')
+            .borderRadius(8)
+            .onChange((v: string) => {
+              this.user = v;
+            })
+        }
+
+        TextInput({ placeholder: this.mode === 'change' ? $r('app.string.login_ph_oldpass') : $r('app.string.login_ph_pass'), text: this.password })
+          .type(InputType.Password)
+          .height(44)
+          .fontSize(14)
+          .backgroundColor('#FFFFFF')
+          .borderRadius(8)
+          .onChange((v: string) => {
+            this.password = v;
+          })
+
+        if (this.mode === 'register') {
+          TextInput({ placeholder: $r('app.string.login_ph_invite'), text: this.invite })
+            .height(44)
+            .fontSize(14)
+            .backgroundColor('#FFFFFF')
+            .borderRadius(8)
+            .onChange((v: string) => {
+              this.invite = v;
+            })
+          Text($r('app.string.login_invite_hint'))
+            .fontSize(11)
+            .fontColor('#6B7280')
+            .width('100%')
+        }
+
+        if (this.mode === 'change') {
+          TextInput({ placeholder: $r('app.string.login_ph_newpass'), text: this.invite })
+            .type(InputType.Password)
+            .height(44)
+            .fontSize(14)
+            .backgroundColor('#FFFFFF')
+            .borderRadius(8)
+            .onChange((v: string) => {
+              this.invite = v;
+            })
+          Text($r('app.string.login_change_hint'))
+            .fontSize(11)
+            .fontColor('#6B7280')
+            .width('100%')
+        }
+
+        if (this.hasTip) {
+          Text(this.tip)
+            .fontSize(12)
+            .fontColor('#B45309')
+            .width('100%')
+        }
+
+        if (this.canRetry) {
+          Button($r('app.string.common_retry'))
+            .height(44)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .width('100%')
+            .onClick(() => {
+              this.submit();
+            })
+        }
+
+        Button(this.busy
+          ? $r('app.string.login_btn_busy')
+          : (this.mode === 'register'
+            ? $r('app.string.login_btn_register')
+            : (this.mode === 'change' ? $r('app.string.login_btn_change') : $r('app.string.login_btn_login'))))
+          .width('100%')
+          .height(44)
+          .fontSize(14)
+          .backgroundColor('#2A6399')
+          .enabled(!this.busy)
+          .onClick(() => {
+            this.submit();
+          })
+
+        Text($r('app.string.login_ca_hint'))
+          .fontSize(11)
+          .fontColor('#9CA3AF')
+          .width('100%')
+      }
+      .width('100%')
+      .height('100%')
+      .padding(16)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .title($r('app.string.login_title'))
+    .hideTitleBar(false)
+    .backgroundColor('#F4F3EE')
+    .width('100%')
+    .height('100%')
+  }
+}

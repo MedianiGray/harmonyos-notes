@@ -71,12 +71,15 @@ export struct LoginPage {
 
   @Builder
   ModeChip(label: ResourceStr, value: string) {
+    // 这三个 chip 挂的是 onClick，不是 Button：同样吃手指，所以同样要 44 的可点区
     Text(label)
       .fontSize(12)
+      .height(44)
+      .textAlign(TextAlign.Center)
       .fontColor(this.mode === value ? '#FFFFFF' : '#2A6399')
       .backgroundColor(this.mode === value ? '#2A6399' : '#FFFFFF')
       .borderRadius(14)
-      .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+      .padding({ left: 12, right: 12 })
       .onClick(() => {
         this.mode = value;
         this.hasTip = false;

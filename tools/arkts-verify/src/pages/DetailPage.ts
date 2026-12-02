@@ -114,7 +114,7 @@ export class DetailPage {
         if (this.canRetry) {
           Button($r('app.string.common_retry'))
             .width('100%')
-            .height(36)
+            .height(44)
             .fontSize(13)
             .backgroundColor('#FFFFFF')
             .fontColor('#2A6399')

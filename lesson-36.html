@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>36 · 可点的不只是按钮 | 鸿蒙学习记录</title>
+<meta name="description" content="可点区守门原来只扫 Button，登录页三个模式 chip 挂 onClick 却只有 24 高，直接漏网。判据换成谁挂 onClick，再补一条并排按钮的宽度账。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html">32</a><a href="lesson-33.html">33</a><a href="lesson-34.html">34</a><a href="lesson-35.html">35</a><a href="lesson-36.html" aria-current="page">36</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>可点的不只是按钮</h1>
+  <p class="lead">上一轮把 23 个按钮拉到 44 px，报了个全绿。可登录页那三个模式切换 chip 根本不是 <code>Button</code>：它们挂 <code>onClick</code>，高 24，手指照样点不中，守门一直没看见。</p>
+
+  <div class="meta">
+    <span class="chip ok">可点区 23 PASS</span>
+    <span class="chip ok">反证 8 条</span>
+    <span class="chip ok">宽度账 5 组</span>
+  </div>
+
+  <h2>错在判据</h2>
+  <p>守门原来是"找 <code>Button</code>、读 <code>.height()</code>"。这个判据只对了一半：能被手指点中的不是某个类，而是任何挂了 <code>onClick</code> 的东西。三个 chip 是 <code>Text</code>，12 号字加上下各 6 的内边距，估出来 24。</p>
+  <p>判据换成"谁挂 <code>onClick</code> 谁就是可点区"，重跑，23 通过之外多出一条 FAIL：<code>LoginPage.ets:74</code>，估高 24。</p>
+
+  <h2>换判据踩的两个坑</h2>
+  <p>坑一：<code>onClick</code> 可能属于外层容器。首页列表项是外层 <code>Row</code> 挂点击、内层放一个 22 号字的"›"，按"往后 16 行找 onClick"扫，这个"›"就被当成可点元素报 22 高。修法是认缩进：<code>onClick</code> 的缩进必须等于控件缩进加 2，才算它自己的修饰链。</p>
+  <p>坑二：容器的高算不出来。<code>Row</code>／<code>Column</code> 挂点击时高度由内容撑开，一行两行五行都可能，纸面拿字号估必然失真。这类直接标 SKIP，只对 <code>Text</code>／<code>Image</code> 这种单控件估高。</p>
+
+  <h2>修：把 chip 变成 44</h2>
+  <p>三处改动：显式 <code>.height(44)</code>、<code>.textAlign(TextAlign.Center)</code> 让字居中、内边距只留左右。视觉上 chip 变高了，但点得中了。HAP 3,716,748 → 3,717,181 B（+433）。</p>
+
+  <h2>再补一条宽度账</h2>
+  <p>高度够了还有宽度。并排按钮在 360 宽屏上放不下时不会换行，只会挤或裁。写了 <code>ui-audit/width-budget.mjs</code>：中文字按 1 em、ASCII 按 0.52 em 估，加间隔与左右内边距，与可用宽 328 比。</p>
+  <p>全站只扫到 6 组并排控件，5 组通过；首页那组 7 个控件估宽 444——它上一轮已经包进横向 <code>Scroll</code>，标 SKIP 放行。覆盖面小是实情：大部分按钮独占一行、<code>width('100%')</code>，本来就不会挤。</p>
+
+  <h2>结果与还没验的</h2>
+  <p>可点区 23 PASS；反证 8 条（30 必红／43 仍红／44 通过／未写高度 WARN／同行三按钮各查／可点 Text 24 必红／拉到 44 通过／外层 onClick 不误判内层小字）；宽度账 3 PASS 加反证 4 条（六按钮并排必红、进 Scroll 则 SKIP、两个短按钮通过、字号变大会红）；快照 50 文件 4 PASS；类型检查 error=0 warning=0；单测 105 不变。</p>
+  <p>还没验：44 是下限不是舒适线，真实手感要手和设备；横向滚动条在小屏上的可发现性——用户知不知道能滑——也判不了。</p>
+
+  <p class="footer-note">改动：<code>target-size.mjs</code> 判据从 Button 扩到任意 onClick 控件（含缩进归属与容器跳过）；<code>LoginPage.ets</code> 三个 chip 拉到 44；新增 <code>ui-audit/width-budget.mjs</code> 与 <code>width-budget-neg.mjs</code>。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

@@ -79,6 +79,61 @@ const r3 = run(dir);
 const fails = (r3.stdout.match(/^FAIL  /gm) || []).length;
 check('同行三按钮抓到两个过小的', fails === 2, `fails=${fails}`);
 
+// 6) 挂 onClick 的 Text 只有 24 高 → 必须红。可点元素不止 Button 一类。
+writeFileSync(join(dir, 'Fake.ets'), `@Component
+export struct FakePage {
+  @State m: string = 'a'
+  build() {
+    Row({ space: 8 }) {
+      Text('登录')
+        .fontSize(12)
+        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+        .onClick(() => { this.m = 'a' })
+    }
+  }
+}
+`);
+const r6 = run(dir);
+check('可点 Text 不到 44 判 FAIL', (r6.stdout.match(/^FAIL  /gm) || []).length === 1 && r6.status !== 0, `status=${r6.status}`);
+
+// 7) 同样一个 chip，拉到 44 → 通过
+writeFileSync(join(dir, 'Fake.ets'), `@Component
+export struct FakePage {
+  @State m: string = 'a'
+  build() {
+    Row({ space: 8 }) {
+      Text('登录')
+        .fontSize(12)
+        .height(44)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 12, right: 12 })
+        .onClick(() => { this.m = 'a' })
+    }
+  }
+}
+`);
+const r7 = run(dir);
+check('可点 Text 拉到 44 通过', r7.status === 0 && (r7.stdout.match(/^FAIL  /gm) || []).length === 0, `status=${r7.status}`);
+
+// 8) 列表项结构：onClick 在外层 Row 上，内层小字 Text 不能被误判成"可点元素"
+writeFileSync(join(dir, 'Fake.ets'), `@Component
+export struct FakePage {
+  build() {
+    Column() {
+      Row() {
+        Text('标题').fontSize(16).layoutWeight(1)
+        Text('›').fontSize(22)
+      }
+      .width('100%')
+      .padding(14)
+      .onClick(() => {})
+    }
+  }
+}
+`);
+const r8 = run(dir);
+check('外层 onClick 不误判内层 Text', r8.status === 0, r8.stdout.split('\n').filter((l) => /FAIL/.test(l)).join(' | '));
+
 rmSync(dir, { recursive: true, force: true });
 console.log(`\n${pass} PASS · ${fail} FAIL`);
 process.exit(fail ? 1 : 0);
