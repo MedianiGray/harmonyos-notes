@@ -166,5 +166,29 @@ cache = await s.loadLessonsCache();
 same('cache_overwrite', cache.items.length, 1);
 same('cache_overwrite_id', cache.items[0].id, 201);
 
+
+// 7) v1 老库：建过表但没 source 列 → 补列、版本升到 2、数据不丢
+ark.resetDisk();
+ark.setRdbSchema('study.db', 1, false);
+s = await fresh();
+await s.saveDoneIds([9]);
+same('v1_migrate_keeps_data', await s.loadDoneIds(), [9]);
+check('v1_migrate_bumps_version', ark.getRdbMeta('study.db').v === 2, String(ark.getRdbMeta('study.db').v));
+
+// 8) 半迁移库：加列成功、写版本号失败 → 重跑不得撞 duplicate column（旧代码整段抛出后降级 Preferences）
+ark.resetDisk();
+ark.setRdbSchema('study.db', 1, true);
+s = await fresh();
+await s.saveDoneIds([10]);
+same('half_migration_recovers', await s.loadDoneIds(), [10]);
+check('half_migration_bumps_version', ark.getRdbMeta('study.db').v === 2, String(ark.getRdbMeta('study.db').v));
+
+// 9) 反复重开：迁移不能把旧行清掉（每次 init 都会跑 migrate）
+ark.resetDisk();
+s = await fresh();
+await s.saveDoneIds([11, 12]);
+for (let i = 0; i < 3; i++) { s = await fresh(); }
+same('reopen_keeps_rows_after_migrations', await s.loadDoneIds(), [11, 12]);
+
 console.log(`\n${pass} PASS · ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

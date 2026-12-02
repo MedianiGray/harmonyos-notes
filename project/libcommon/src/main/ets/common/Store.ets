@@ -51,6 +51,33 @@ export class Store {
     }
   }
 
+  // 查表里有没有某一列：PRAGMA table_info 读 name 列，ResultSet 必须 close
+  private async hasColumn(rdb: relationalStore.RdbStore, col: string): Promise<boolean> {
+    let rs: relationalStore.ResultSet | null = null;
+    try {
+      rs = await rdb.querySql('PRAGMA table_info(t_checkin)');
+      while (rs.goToNextRow()) {
+        const idx: number = rs.getColumnIndex('name');
+        if (idx >= 0 && rs.getString(idx) === col) {
+          return true;
+        }
+      }
+      return false;
+    } catch (e) {
+      // 查不出来就按"没有这一列"处理，交给上层加列；加列失败还有外层 try 兜底
+      console.error('[Store] 查列失败：' + JSON.stringify(e));
+      return false;
+    } finally {
+      if (rs !== null) {
+        try {
+          rs.close();
+        } catch (e2) {
+          console.error('[Store] 关结果集失败：' + JSON.stringify(e2));
+        }
+      }
+    }
+  }
+
   // 版本迁移：v0 新库直接建 v2；v1 老库补 source 列（数据不动）
   private async migrate(): Promise<void> {
     const rdb: relationalStore.RdbStore | null = this.rdb;
@@ -61,12 +88,21 @@ export class Store {
     try {
       const v: number = rdb.version;
       if (v === 0) {
+        // IF NOT EXISTS 只管"表在不在"，不管"列对不对"：v0 但表已建过旧结构的库，
+        // 这里会静默通过，写 v2，之后读 source 才炸。建完顺手补一次列。
         await rdb.executeSql(SQL_CREATE_V2);
+        if (!(await this.hasColumn(rdb, 'source'))) {
+          await rdb.executeSql(SQL_ADD_SOURCE);
+        }
         rdb.version = DB_VERSION;
         return;
       }
       if (v === 1) {
-        await rdb.executeSql(SQL_ADD_SOURCE);
+        // 加列不幂等：上一次加列成功、写版本号失败，这次重跑就会撞 duplicate column，
+        // 整段抛出后 RDB 直接降级 Preferences——所以先查列再补。
+        if (!(await this.hasColumn(rdb, 'source'))) {
+          await rdb.executeSql(SQL_ADD_SOURCE);
+        }
         rdb.version = DB_VERSION;
       }
     } catch (e) {

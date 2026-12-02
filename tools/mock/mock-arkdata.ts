@@ -34,9 +34,30 @@ export function setPrefRaw(name: string, key: string, value: unknown): void {
   m.set(key, value);
 }
 
+// RDB 的版本号与表结构必须跨"杀进程重开"保留，否则测不出半迁移状态
+interface RdbMeta { v: number; s: boolean }
+const rdbMetas: Map<string, RdbMeta> = new Map<string, RdbMeta>();
+function rdbMeta(name: string): RdbMeta {
+  let m = rdbMetas.get(name);
+  if (!m) { m = { v: 0, s: false }; rdbMetas.set(name, m); }
+  return m;
+}
+
 export function resetDisk(): void {
   rdbDisk.clear();
   prefDisk.clear();
+  rdbMetas.clear();
+}
+
+// 直接造一个"半迁移"库：版本号停在上一步、表结构已改过——真实世界里会发生在"加列成功但写版本失败"
+export function getRdbMeta(name: string): RdbMeta {
+  return rdbMeta(name);
+}
+
+export function setRdbSchema(name: string, version: number, hasSource: boolean): void {
+  const m = rdbMeta(name);
+  m.v = version;
+  m.s = hasSource;
 }
 
 // —— Preferences
@@ -90,22 +111,34 @@ export namespace preferences {
 }
 
 // —— RDB
+// 结果集按"列名 + 行"建模：真实 ResultSet 的 getColumnIndex/getString 都会被用到，
+// 只给 getLong 的话，代码一改成读列名，mock 就先崩（这是 mock 与真 API 漂移）。
 class FakeResultSet {
-  private ids: number[];
+  private cols: string[];
+  private rows: Array<Array<string | number>>;
   private i: number;
 
-  constructor(ids: number[]) {
-    this.ids = ids;
+  constructor(cols: string[], rows: Array<Array<string | number>>) {
+    this.cols = cols;
+    this.rows = rows;
     this.i = -1;
   }
 
   goToNextRow(): boolean {
     this.i += 1;
-    return this.i < this.ids.length;
+    return this.i < this.rows.length;
   }
 
-  getLong(_col: number): number {
-    return this.ids[this.i];
+  getColumnIndex(name: string): number {
+    return this.cols.indexOf(name);
+  }
+
+  getLong(col: number): number {
+    return Number(this.rows[this.i][col]);
+  }
+
+  getString(col: number): string {
+    return String(this.rows[this.i][col]);
   }
 
   close(): void {
@@ -137,17 +170,44 @@ class FakeRdbStore {
   private rows: Map<number, ValuesBucketT>;
   private snapshot: Map<number, ValuesBucketT> | null;
   private inTx: boolean;
-  version: number;
+  private name: string;
 
   constructor(name: string) {
+    this.name = name;
     this.rows = rdbBacking(name);
     this.snapshot = null;
     this.inTx = false;
-    this.version = 0;
+  }
+
+  get version(): number {
+    return rdbMeta(this.name).v;
+  }
+
+  set version(v: number) {
+    rdbMeta(this.name).v = v;
+  }
+
+  get hasSource(): boolean {
+    return rdbMeta(this.name).s;
+  }
+
+  set hasSource(b: boolean) {
+    rdbMeta(this.name).s = b;
   }
 
   async executeSql(sql: string): Promise<void> {
-    if (sql.indexOf('CREATE TABLE') === 0 || sql.indexOf('ALTER TABLE') === 0) {
+    if (sql.indexOf('CREATE TABLE') === 0) {
+      // CREATE 里的 source 列：真的建出来了才算有
+      if (sql.indexOf('source TEXT') >= 0) {
+        this.hasSource = true;
+      }
+      return;
+    }
+    if (sql.indexOf('ALTER TABLE') === 0) {
+      if (this.hasSource) {
+        throw new Error('duplicate column name: source');
+      }
+      this.hasSource = true;
       return;
     }
     if (sql.indexOf('DELETE') === 0) {
@@ -190,12 +250,23 @@ class FakeRdbStore {
     return id;
   }
 
-  async querySql(_sql: string): Promise<FakeResultSet> {
+  async querySql(sql: string): Promise<FakeResultSet> {
     if (queryFail) {
       throw new Error('injected query failure');
     }
+    if (sql.indexOf('PRAGMA table_info') >= 0) {
+      // 真实 PRAGMA 的列序：cid,name,type,notnull,dflt_value,pk；name 在第 1 列
+      const base: Array<Array<string | number>> = [
+        [0, 'id', 'INTEGER', 1, '', 1],
+        [1, 'done_at', 'INTEGER', 1, '', 0]
+      ];
+      if (this.hasSource) {
+        base.push([2, 'source', 'TEXT', 1, "'local'", 0]);
+      }
+      return new FakeResultSet(['cid', 'name', 'type', 'notnull', 'dflt_value', 'pk'], base);
+    }
     const ids = [...this.rows.keys()].sort((a, b) => a - b);
-    return new FakeResultSet(ids);
+    return new FakeResultSet(['id'], ids.map((id) => [id]));
   }
 }
 
