@@ -1,0 +1,357 @@
+/*
+* Copyright (C) 2023 Huawei Device Co., Ltd.
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+* http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+/**
+ * @file
+ * @kit ArkUI
+ */
+/**
+ * Provides text style settings.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export interface PopupTextOptions {
+    /**
+     * Text content.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    text: ResourceStr;
+    /**
+     * Text font size.
+     *
+     * Default value: **$r('sys.float.ohos_id_text_size_body2')**
+     *
+     * The string value must be convertible to a number (for example, **'10'**) or include a length unit (for example,
+     * **'10px'**); percentage-based strings are not supported.
+     *
+     * Value range of number values: (0, +∞)
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    fontSize?: number | string | Resource;
+    /**
+     * Text font color.
+     *
+     * Default value: **$r('sys.color.ohos_id_color_text_secondary')**
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    fontColor?: ResourceColor;
+    /**
+     * Text font weight.
+     *
+     * For the number type, the value ranges from 100 to 900, at an interval of 100. A larger value indicates a heavier
+     * font weight. The default value is **400**.
+     *
+     * For the string type, only strings of the number type are supported, for example, **"400"**, **"bold"**,
+     * **"bolder"**, **"lighter"**, **"regular"**, and **"medium"**, which correspond to the enumerated values in
+     * **FontWeight**.
+     *
+     * Default value: **FontWeight.Regular**
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    fontWeight?: number | FontWeight | string;
+}
+/**
+ * Defines the button attributes and events.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export interface PopupButtonOptions {
+    /**
+     * Text of the button.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    text: ResourceStr;
+    /**
+     * Click callback of the button.
+     *
+     * By default, no operation is performed.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    action?: () => void;
+    /**
+     * Font size of the button text.
+     *
+     * Default value: **$r('sys.float.ohos_id_text_size_button2')**
+     *
+     * The string value must be convertible to a number (for example, **'10'**) or include a length unit (for example,
+     * **'10px'**); percentage-based strings are not supported.
+     *
+     * Invalid values are handled as default values.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    fontSize?: number | string | Resource;
+    /**
+     * Font color of the button text.
+     *
+     * Default value: **$r('sys.color.ohos_id_color_text_primary_activated')**
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    fontColor?: ResourceColor;
+}
+/**
+ * Defines the icon options.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export interface PopupIconOptions {
+    /**
+     * Icon content.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    image: ResourceStr;
+    /**
+     * Icon width.
+     *
+     * Default value: **32VP**
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    width?: Dimension;
+    /**
+     * Icon height.
+     *
+     * Default value: **32VP**
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    height?: Dimension;
+    /**
+     * Icon fill color. This property applies only to an SVG image.
+     *
+     * By default, the icon color is not changed.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    fillColor?: ResourceColor;
+    /**
+     * Rounded corner of the icon.
+     *
+     * Default value: **$r('sys.float.ohos_id_corner_radius_default_s')**
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    borderRadius?: Length | BorderRadiuses;
+}
+/**
+ * Defines the style parameters of the popup.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export interface PopupOptions {
+    /**
+     * Icon of the popup.
+     *
+     * **NOTE**
+     *
+     * The icon is not displayed when **width** and **height** are set to an invalid value or **0**.
+     *
+     * By default, no icon is displayed.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    icon?: PopupIconOptions;
+    /**
+     * Title of the popup.
+     *
+     * By default, no title is displayed.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    title?: PopupTextOptions;
+    /**
+     * Message of the popup.
+     *
+     * **NOTE**
+     *
+     * **fontWeight** is not available for messages.
+     *
+     * By default, no message is displayed.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    message: PopupTextOptions;
+    /**
+     * Whether to show the close button.
+     *
+     * **true**: Show the close button. **false**: Do not show the close button.
+     *
+     * **Resource**: Show the corresponding icon.
+     *
+     * Default value: **true**
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    showClose?: boolean | Resource;
+    /**
+     * Callback for the popup close button.
+     *
+     * By default, the callback for the close button is not set.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    onClose?: () => void;
+    /**
+     * Buttons of the popup. A maximum of two buttons can be set.
+     *
+     * By default, no buttons are displayed.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    buttons?: [
+        PopupButtonOptions?,
+        PopupButtonOptions?
+    ];
+    /**
+      * Layout direction.
+      *
+      * Default value: **Direction.Auto**
+      *
+      * @syscap SystemCapability.ArkUI.ArkUI.Full
+      * @stagemodelonly
+      * @crossplatform
+      * @atomicservice
+      * @since 12
+      */
+    direction?: Direction;
+    /**
+     * Maximum width of the popup. This API allows the popup to display with a custom width.
+     *
+     * **NOTE**
+     *
+     * 1. When using resource references, ensure that the parameter type matches the attribute method type.
+     * 2. **maxWidth** accepts numeric values (both floating-point and integer values), such as **$r('app.float.maxWidth')** and **$r('app.integer.maxWidth')**.
+     * 3. When the type is Resource, values default to px units if no unit is explicitly specified.
+     *
+     * Default value: **400vp**
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 18
+     */
+    maxWidth?: Dimension;
+}
+/**
+ *
+ * @param { PopupOptions } options - Parameters of the popup.
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+@Builder
+export declare function Popup(options: PopupOptions): void;

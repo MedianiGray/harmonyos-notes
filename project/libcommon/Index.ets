@@ -14,3 +14,5 @@ export * from './src/main/ets/logic/WidgetLogic';
 export * from './src/main/ets/logic/ProgressMerge';
 export * from './src/main/ets/logic/OfflineLogic';
 export * from './src/main/ets/logic/AuthFlow';
+export * from './src/main/ets/logic/NetFail';
+export * from './src/main/ets/logic/ErrorHint';

@@ -18,7 +18,7 @@ if (!existsSync(TSC)) {
 }
 
 const out = mkdtempSync(join(tmpdir(), 'logic-unit-'))
-const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets', 'ProgressMerge.ets', 'OfflineLogic.ets', 'AuthFlow.ets', 'NetFail.ets']
+const files = ['VersionRule.ets', 'ReminderLogic.ets', 'ProgressLogic.ets', 'WidgetLogic.ets', 'ProgressMerge.ets', 'OfflineLogic.ets', 'AuthFlow.ets', 'NetFail.ets', 'ErrorHint.ets']
 const tscRun = spawnSync(process.execPath, [
   TSC, '--target', 'ES2021', '--module', 'commonjs', '--moduleResolution', 'node',
   '--skipLibCheck', '--strict', '--outDir', out, ...files.map(f => join(LOGIC_DIR, f))
@@ -36,6 +36,7 @@ const M = await import(pathToFileURL(join(out, 'ProgressMerge.js')).href)
 const O = await import(pathToFileURL(join(out, 'OfflineLogic.js')).href)
 const A = await import(pathToFileURL(join(out, 'AuthFlow.js')).href)
 const N = await import(pathToFileURL(join(out, 'NetFail.js')).href)
+const EH = await import(pathToFileURL(join(out, 'ErrorHint.js')).href)
 
 const H = 3600 * 1000
 const MIN = 60 * 1000
@@ -217,6 +218,21 @@ eq('net_desc_tls_word', N.describeNetError(2300060).indexOf('证书') >= 0, true
   eq('clock_backward_jump_detected', c.jumped(1000 - 3600000, 500 + 1000, 60000), true)
   eq('clock_backward_now_from_tick', c.now(1000 - 3600000, 500 + 1000, 60000), 2000)
   eq('clock_normal_advance', c.now(1000 + 900000, 500 + 900000, 60000), 901000)
+}
+
+// —— 错误 → 界面：网络类给重试，业务类不给（重试只是让人重复犯错）
+{
+  const h1 = EH.hintOf(new N.NetFail(2300006))
+  eq('hint_net_text', h1.text.indexOf('网络不通') >= 0, true)
+  eq('hint_net_retryable', h1.retryable, true)
+  const h2 = EH.hintOf(new N.NetFail(2300060))
+  eq('hint_tls_not_retryable', h2.retryable, false)
+  eq('hint_tls_text', h2.text.indexOf('证书') >= 0, true)
+  const h3 = EH.hintOf(new Error('旧密码不对'))
+  eq('hint_biz_text_kept', h3.text, '旧密码不对')
+  eq('hint_biz_no_retry', h3.retryable, false)
+  const h4 = EH.hintOf(new Error(''))
+  eq('hint_empty_text', h4.text, '')
 }
 
 console.log(`\n${pass} PASS · ${fail} FAIL（源：${LOGIC_DIR}）`)

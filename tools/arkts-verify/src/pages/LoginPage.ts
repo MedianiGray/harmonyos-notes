@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { login, register, logout, changePassword, isLoggedIn, loggedUser, isRevoked, tr } from 'libcommon';
+import { login, register, logout, changePassword, isLoggedIn, loggedUser, isRevoked, tr, hintOf, ErrorHint } from 'libcommon';
 
 // 账号页：登录 / 注册 / 改密三态合一。包体里不再有任何硬编码密码
 
@@ -17,6 +17,8 @@ export class LoginPage {
   busy: boolean = false;
   who: string = '';
   logged: boolean = false;
+  // 网络类错误才给重试按钮：密码错了重试只是让人重复犯错
+  canRetry: boolean = false;
 
   aboutToAppear(): void {
     this.who = loggedUser();
@@ -31,6 +33,7 @@ export class LoginPage {
   async submit(): Promise<void> {
     this.busy = true;
     this.hasTip = false;
+    this.canRetry = false;
     try {
       if (this.mode === 'register') {
         await register(this.user, this.password, this.invite);
@@ -51,7 +54,9 @@ export class LoginPage {
         this.stack.pop();
       }
     } catch (e) {
-      this.tip = (e as Error).message;
+      const h: ErrorHint = hintOf(e as Error);
+      this.tip = h.text;
+      this.canRetry = h.retryable;
       this.hasTip = true;
     } finally {
       this.busy = false;
@@ -174,6 +179,18 @@ export class LoginPage {
             .fontSize(12)
             .fontColor('#B45309')
             .width('100%')
+        }
+
+        if (this.canRetry) {
+          Button($r('app.string.common_retry'))
+            .height(32)
+            .fontSize(12)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .width('100%')
+            .onClick(() => {
+              this.submit();
+            })
         }
 
         Button(this.busy

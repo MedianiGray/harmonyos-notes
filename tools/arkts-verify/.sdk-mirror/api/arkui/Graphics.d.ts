@@ -1,0 +1,1466 @@
+/*
+ * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+/**
+ * The **Graphics** module provides APIs for defining attributes of a custom node.
+ *
+ * @file
+ * @kit ArkUI
+ */
+import drawing from '../@ohos.graphics.drawing';
+import type common2D from '../@ohos.graphics.common2D';
+import { Resource } from '../global/resource';
+/**
+ * Returns the width and height of the component. The default unit is vp, but APIs that use the Size type may specify a
+ * different unit, in which case the unit specified by the API takes precedence.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export interface Size {
+    /**
+     * Width of the component.
+     *
+     * Unit: vp.
+     *
+     * Value range: [0, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    width: number;
+    /**
+     * Height of the component.
+     *
+     * Unit: vp.
+     *
+     * Value range: [0, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    height: number;
+}
+/**
+ * Graphics drawing context, which provides the canvas width and height required for drawing.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export class DrawContext {
+    /**
+     * Obtains the width and height of the canvas.
+     *
+     * @returns { Size } Width and height of the canvas.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    get size(): Size;
+    /**
+     * Obtains the width and height of the canvas in px.
+     *
+     * @returns { Size } Width and height of the canvas, in px.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    get sizeInPixel(): Size;
+    /**
+     * Obtains the canvas used for drawing.
+     *
+     * @returns { drawing.Canvas } Canvas for drawing.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    get canvas(): drawing.Canvas;
+}
+/**
+ * Defines a vector that contains the x and y coordinate values.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+interface Vector2 {
+    /**
+     * X coordinate value of the vector.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    x: number;
+    /**
+     * Y coordinate value of the vector.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    y: number;
+}
+/**
+ * Represents a vector of the T type that contains two values: x and y.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+interface Vector2T<T> {
+    /**
+     * X coordinate value of the vector.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    x: T;
+    /**
+     * Y coordinate value of the vector.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    y: T;
+}
+/**
+ * Represents a vector including three values: x, y, and z.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+interface Vector3 {
+    /**
+     * Rotation angle along the x-axis.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    x: number;
+    /**
+     * Rotation angle along the y-axis.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    y: number;
+    /**
+     * Rotation angle along the z-axis.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    z: number;
+}
+/**
+ * Defines a vector that contains the x, y, z, and w coordinate values.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+interface Vector4 {
+    /**
+     * X coordinate value of the vector.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    x: number;
+    /**
+     * Y coordinate value of the vector.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    y: number;
+    /**
+     * Z coordinate value of the vector.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    z: number;
+    /**
+     * W coordinate value of the vector.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    w: number;
+}
+/**
+ * Sets a 4x4 matrix.
+ *
+ * The **Matrix4** type is used to set transformation information for components. The following is an example:
+ * ```
+ * const transform: Matrix4 = [
+ * 1, 0, 45, 0,
+ * 0, 1,  0, 0,
+ * 0, 0,  1, 0,
+ * 0, 0,  0, 1
+ * ]
+ * ```.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export type Matrix4 = [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number
+];
+/**
+ * Sets the offset of the component or effect.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export type Offset = Vector2;
+/**
+ * Sets or returns the position of the component.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export type Position = Vector2;
+/**
+ * Sets or returns the position of the component.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export type PositionT<T> = Vector2T<T>;
+/**
+ * Sets the pivot of the component. As the rotation or scaling center of the component, the pivot affects the rotation
+ * and scaling effects.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export type Pivot = Vector2;
+/**
+ * Sets the scale factor of the component.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export type Scale = Vector2;
+/**
+ * Sets the translation amount of the component.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export type Translation = Vector2;
+/**
+ * Sets the rotation angle of the component.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export type Rotation = Vector3;
+/**
+ * Sets or returns the layout size and position of the component.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice [since 12]
+ * @since 11
+ */
+export declare interface Frame {
+    /**
+     * Horizontal position.
+     *
+     * Unit: vp.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    x: number;
+    /**
+     * Vertical position.
+     *
+     * Unit: vp.
+     *
+     * Value range: (-∞, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    y: number;
+    /**
+     * Component width.
+     *
+     * Unit: vp.
+     *
+     * Value range: [0, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    width: number;
+    /**
+     * Component height.
+     *
+     * Unit: vp.
+     *
+     * Value range: [0, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice [since 12]
+     * @since 11
+     */
+    height: number;
+}
+/**
+ * Describes the edges.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export interface Edges<T> {
+    /**
+     * Left edge.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    left: T;
+    /**
+     * Right edge.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    right: T;
+    /**
+     * Top edge.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    top: T;
+    /**
+     * Bottom edge.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    bottom: T;
+}
+/**
+ * Enumerates length units.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+declare enum LengthUnit {
+    /**
+     * Length in px.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    PX = 0,
+    /**
+     * Length in vp.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    VP = 1,
+    /**
+     * Length in fp.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    FP = 2,
+    /**
+     * Length in percentage.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    PERCENT = 3,
+    /**
+     * Length in lpx.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    LPX = 4
+}
+/**
+ * Sets the width and height attributes.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export interface SizeT<T> {
+    /**
+     * Width.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    width: T;
+    /**
+     * Height.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    height: T;
+}
+/**
+ * Enumerates length units.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export enum LengthMetricsUnit {
+    /**
+     * Length in vp.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    DEFAULT = 0,
+    /**
+     * Length in px.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    PX = 1
+}
+/**
+ * Defines the length attribute. When the length unit is PERCENT, the value **1** indicates 100%.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+declare class LengthMetrics {
+    /**
+     * A constructor used to create a **LengthMetrics** instance. If the **unit** parameter is omitted or explicitly set
+     * to **undefined**, the default unit VP is used. If it is set to a value that is not of the LengthUnit type, the
+     * default value 0 VP is used.
+     *
+     * @param { number } value - Value of the length property.
+     *     <br>Value range: [0, +∞).
+     * @param { LengthUnit } [unit] - Unit of the length property.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    constructor(value: number, unit?: LengthUnit);
+    /**
+     * Creates a length property in px.
+     *
+     * @param { number } value - Value of the length property.
+     *     <br>Value range: (-∞, +∞).
+     * @returns { LengthMetrics } Instance of the **LengthMetrics** class.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    static px(value: number): LengthMetrics;
+    /**
+     * Creates a length property in vp.
+     *
+     * @param { number } value - Value of the length property.
+     *     <br>Value range: (-∞, +∞).
+     * @returns { LengthMetrics } Instance of the **LengthMetrics** class.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    static vp(value: number): LengthMetrics;
+    /**
+     * Creates a length property in fp.
+     *
+     * @param { number } value - Value of the length property.
+     *     <br>Value range: (-∞, +∞).
+     * @returns { LengthMetrics } Instance of the **LengthMetrics** class.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    static fp(value: number): LengthMetrics;
+    /**
+     * Creates a length property in percent. The value **1** indicates 100%.
+     *
+     * @param { number } value - Value of the length property.
+     *     <br>Value range: [0, 1].
+     * @returns { LengthMetrics } Instance of the **LengthMetrics** class.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    static percent(value: number): LengthMetrics;
+    /**
+     * Creates a length property in lpx.
+     *
+     * @param { number } value - Value of the length property.
+     *     <br>Value range: (-∞, +∞).
+     * @returns { LengthMetrics } Instance of the **LengthMetrics** class.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    static lpx(value: number): LengthMetrics;
+    /**
+     * Represents the length of a resource of the Resource type.
+     *
+     * @param { Resource } value - Value of the length property.
+     * @returns { LengthMetrics } Instance of the **LengthMetrics** class.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    static resource(value: Resource): LengthMetrics;
+    /**
+     * Unit of the length property. The default value is VP.
+     *
+     * @default VP
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    public unit: LengthUnit;
+    /**
+     * Value of the length property.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    public value: number;
+    /**
+     * Sets whether the **LengthMetrics** object automatically updates with system configuration changes.
+     *
+     * @param { boolean } value - Whether the **LengthMetrics** object constructed using
+     *     [resource]{@link LengthMetrics#resource} automatically refreshes the value when the system configuration
+     *     changes.
+     *     <br>**true**: The object proactively listens to the system configuration changes, and refreshes the value to
+     *     the resource value corresponding to the configuration when the configuration changes.
+     *     <br>**false**: The object does not proactively listen to the system configuration changes.
+     * @returns { LengthMetrics } **LengthMetrics** object.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    autoRefresh?(value: boolean): LengthMetrics;
+}
+/**
+ * Used to mix colors.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+declare class ColorMetrics {
+    /**
+     * Instantiates the **ColorMetrics** class using a color in HEX format.
+     *
+     * @param { number } value - Color in HEX format.
+     *     <br>RGB and ARGB color values are supported.
+     * @returns { ColorMetrics } Instance of the **ColorMetrics** class.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    static numeric(value: number): ColorMetrics;
+    /**
+     * Instantiates the **ColorMetrics** class using colors in RGB or RGBA format.
+     *
+     * @param { number } red - Red component of the color. The value is an integer ranging from 0 to 255.
+     * @param { number } green - Green component of the color. The value is an integer ranging from 0 to 255.
+     * @param { number } blue - Blue component of the color. The value is an integer ranging from 0 to 255.
+     * @param { number } alpha - Alpha component of the color. The value is a floating point number ranging from 0.0 to 1.
+     *     0. The default value is **1.0** (fully opaque).
+     *     <br> Note: If alpha is less than 0, the color is fully transparent. If alpha is greater than 1, the color is
+     *     opaque.
+     * @returns { ColorMetrics } Instance of the **ColorMetrics** class.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    static rgba(red: number, green: number, blue: number, alpha?: number): ColorMetrics;
+    /**
+     * Creates a **ColorMetrics** instance using specified [ColorSpace]{@link ColorSpace} and RGBA values. Only certain
+     * attributes support color configuration in the display-p3 color space.
+     *
+     * @param { ColorSpace } colorSpace - Color space used to specify the color. If ColorSpace.DISPLAY_P3 is used, the
+     *     [setWindowColorSpace]{@link @ohos.window:window.Window.setWindowColorSpace(colorSpace:ColorSpace)} API must be
+     *     called to set the current window to the wide color gamut mode.
+     * @param { number } red - Red component of the color. The value is a floating point number ranging from 0 to 1.
+     * @param { number } green - Green component of the color. The value is a floating point number ranging from 0 to 1.
+     * @param { number } blue - Blue component of the color. The value is a floating point number ranging from 0 to 1.
+     * @param { number } [alpha] - Alpha component of the color. The value is a floating point number ranging from 0.0 to
+     *     1.0. The default value is **1.0** (fully opaque).
+     * @returns { ColorMetrics } Instance of the **ColorMetrics** class.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 20
+     */
+    static colorWithSpace(colorSpace: ColorSpace, red: number, green: number, blue: number, alpha?: number): ColorMetrics;
+    /**
+     * Instantiates the **ColorMetrics** class using a color in resource reference format.
+     *
+     * @param { ResourceColor } color - Color in resource reference format.
+     * @returns { ColorMetrics } Instance of the **ColorMetrics** class.
+     * @throws { BusinessError } 180003 - Failed to obtain the color resource.
+     * @throws { BusinessError } 401 - Parameter error. Possible cause:
+     *     1. The type of the input color parameter is not ResourceColor.
+     *     2. The format of the input color string is not RGB or RGBA.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    static resourceColor(color: ResourceColor): ColorMetrics;
+    /**
+     * Blends a specified color (**overlayColor**) with the current color and returns the resulting color.
+     *
+     * @param { ColorMetrics } overlayColor - Color to overlay. The alpha value determines the blending strength: **1.0**
+     *     indicates complete opacity (fully covers the base color), and **0.0** indicates complete transparency (returns
+     *     the original color).
+     * @returns { ColorMetrics } New color object with red, green, blue, and alpha channels representing the blended
+     *     result of the current color and overlay color.
+     * @throws { BusinessError } 401 - Parameter error. The type of the input parameter is not ColorMetrics.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    blendColor(overlayColor: ColorMetrics): ColorMetrics;
+    /**
+     * Obtains the color of **ColorMetrics**. The return value is a string indicating an RGBA color value.
+     *
+     * @returns { string } String indicating an RGBA color value. Example: **'rgba(255, 100, 255, 0.5)'**
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    get color(): string;
+    /**
+     * Obtains the red component of the ColorMetrics color.
+     *
+     * @returns { number } Red component of the color. The value is an integer ranging from 0 to 255.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    get red(): number;
+    /**
+     * Obtains the green component of the ColorMetrics color.
+     *
+     * @returns { number } Green component of the color. The value is an integer ranging from 0 to 255.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    get green(): number;
+    /**
+     * Obtains the blue component of the ColorMetrics color.
+     *
+     * @returns { number } Blue component of the color. The value is an integer ranging from 0 to 255.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    get blue(): number;
+    /**
+     * Obtains the alpha component of the ColorMetrics color.
+     *
+     * @returns { number } Alpha component of the color. The value is an integer ranging from 0 to 255.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    get alpha(): number;
+    /**
+     * Sets whether the **ColorMetrics** object automatically updates with system configuration changes.
+     *
+     * @param { boolean } value - Whether the **ColorMetrics** object constructed using
+     *     [resourceColor]{@link ColorMetrics#resourceColor} automatically refreshes the color value when the system
+     *     configuration changes.
+     *     <br>**true**: The object proactively listens to the system configuration changes, and refreshes the value to
+     *     the resource value corresponding to the configuration when the configuration changes.
+     *     <br>**false**: The object does not proactively listen to the system configuration changes.
+     * @returns { ColorMetrics } **ColorMetrics** object.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    autoRefresh?(value: boolean): ColorMetrics;
+}
+/**
+ * Describes the four corners.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+interface Corners<T> {
+    /**
+     * Radius of the upper left corner.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    topLeft: T;
+    /**
+     * Radius of the upper right corner.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    topRight: T;
+    /**
+     * Radius of the lower left corner.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    bottomLeft: T;
+    /**
+     * Radius of the lower right corner.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    bottomRight: T;
+}
+/**
+ * Sets the semi-axis lengths for the x-axis and y-axis of the rounded corners.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export type CornerRadius = Corners<Vector2>;
+/**
+ * Sets the uniform radius of the four corners.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export type BorderRadiuses = Corners<number>;
+/**
+ * Describes a rectangle.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export type Rect = common2D.Rect;
+/**
+ * Describes a rectangle with rounded corners.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export interface RoundRect {
+    /**
+     * Attributes of the rectangle.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    rect: Rect;
+    /**
+     * Attributes of rounded corners.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    corners: CornerRadius;
+}
+/**
+ * Describes a circle.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export interface Circle {
+    /**
+     * X-coordinate of the center of the circle, in px.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    centerX: number;
+    /**
+     * Y-coordinate of the center of the circle, in px.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    centerY: number;
+    /**
+     * Radius of the circle, in px.
+     *
+     * Value range: [0, +∞).
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    radius: number;
+}
+/**
+ * Describes the command for drawing a path.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export interface CommandPath {
+    /**
+     * Commands for drawing a path. For details about how to convert pixel units, see
+     * [Pixel Units]{@link ../@internal/component/ets/common}.
+     *
+     * Unit: px
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    commands: string;
+}
+/**
+ * Describes the shape mask.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export declare class ShapeMask {
+    /**
+     * A constructor used to create a **ShapeMask** instance.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    constructor();
+    /**
+     * Sets a rectangle mask.
+     *
+     * @param { Rect } rect - Shape of the rectangle.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setRectShape(rect: Rect): void;
+    /**
+     * Sets the mask in the shape of a rectangle with rounded corners.
+     *
+     * @param { RoundRect } roundRect - Shape of the rectangle with rounded corners.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setRoundRectShape(roundRect: RoundRect): void;
+    /**
+     * Sets a round mask.
+     *
+     * @param { Circle } circle - Round shape.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setCircleShape(circle: Circle): void;
+    /**
+     * Sets an oval mask.
+     *
+     * @param { Rect } oval - Oval shape.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setOvalShape(oval: Rect): void;
+    /**
+     * Sets the command for drawing a path.
+     *
+     * @param { CommandPath } path - Command for drawing a path.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setCommandPath(path: CommandPath): void;
+    /**
+     * Describes the fill color of the mask, in ARGB format. The default value is **0XFF000000**.
+     *
+     * A color with only the transparency is generated based on the transparency and brightness of **fillColor**. The
+     * higher the brightness, the more transparent the color. Then, the color is blended with the color of **RenderNode**
+     * using the [BlendMode.SRC_IN]{@link @ohos.graphics.drawing:drawing.BlendMode} API to generate the final color.
+     *
+     * @default 0XFF000000
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    fillColor: number;
+    /**
+     * Sets the stroke color for the mask, in ARGB format. The default value is **0XFF000000**.
+     *
+     * A color with only the transparency is generated based on the transparency and brightness of **strokeColor**. The
+     * higher the brightness, the more transparent the color. Then, the color is blended with the color of **RenderNode**
+     * using the [BlendMode.SRC_IN]{@link @ohos.graphics.drawing:drawing.BlendMode} API to generate the final color.
+     *
+     * @default 0XFF000000
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    strokeColor: number;
+    /**
+     * Sets the stroke width for the mask, in px. The default value is **0**.
+     *
+     * @default 0
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    strokeWidth: number;
+}
+/**
+ * Sets the clipping shape.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export declare class ShapeClip {
+    /**
+     * A constructor used to create a **ShapeClip** object.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    constructor();
+    /**
+     * Sets a rectangle for shape clipping.
+     *
+     * @param { Rect } rect - Shape of the rectangle.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setRectShape(rect: Rect): void;
+    /**
+     * Sets a rounded rectangle for shape clipping.
+     *
+     * @param { RoundRect } roundRect - Shape of the rectangle with rounded corners.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setRoundRectShape(roundRect: RoundRect): void;
+    /**
+     * Sets a circle for shape clipping.
+     *
+     * @param { Circle } circle - Round shape.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setCircleShape(circle: Circle): void;
+    /**
+     * Sets an oval shape for shape clipping.
+     *
+     * @param { Rect } oval - Oval shape.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setOvalShape(oval: Rect): void;
+    /**
+     * Sets the command for drawing a path.
+     *
+     * @param { CommandPath } path - Command for drawing a path.
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 12
+     */
+    setCommandPath(path: CommandPath): void;
+}
+/**
+ * Generates an **edgeColors** object with the specified edge color for all edges.
+ *
+ * @param { number } all - Edge color, in ARGB format, for example, **0xffff00ff**.
+ *     <br>Value range: [0, 0xffffffff]
+ * @returns { Edges<number> } **edgeColors** object whose edge colors are all at the specified value.
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export function edgeColors(all: number): Edges<number>;
+/**
+ * Generates an **edgeWidths** object with the specified edge width for all edges.
+ *
+ * @param { number } all - Edge width, in vp.
+ *     <br>Value range: [0, +∞).
+ * @returns { Edges<number> } **edgeWidths** object whose edge widths are all at the specified value.
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export function edgeWidths(all: number): Edges<number>;
+/**
+ * Generates a border style object with the specified border style color for all borders.
+ *
+ * @param { BorderStyle } all - Border style.
+ * @returns { Edges<BorderStyle> } **borderStyles** object whose borders are all in the specified style.
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export function borderStyles(all: BorderStyle): Edges<BorderStyle>;
+/**
+ * Generates a **borderRadiuses** object with the specified radius for all border corners.
+ *
+ * @param { number } all - Radius of border corners.
+ *     <br>Unit: vp.
+ *     <br>Value range: [0, +∞).
+ * @returns { BorderRadiuses } **borderRadiuses** object whose border corners all have the specified radius.
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 12
+ */
+export function borderRadiuses(all: number): BorderRadiuses;
+/**
+ * Sets a background blur effect.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+export interface BackgroundBlur {
+    /**
+     * Blur radius. The value range is [0, +∞). The default value is **0**. A negative value, **NaN**, and **Infinity**
+     * are invalid and treated as the default value. A larger value indicates a more obvious background blur effect. If
+     * the value is **0**, the background is not blurred.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    radius: number;
+    /**
+     * Grayscale blur, with two parameters in the value range of [0, 127]. The default value is [0, 0]. The color
+     * gradation of the black and white in the image is adjusted to create different shades of gray. The first parameter
+     * indicates the degree of brightening the black color, and the second parameter indicates the degree of darkening the
+     * white color. A larger value indicates a more obvious adjustment (black and white become more gray). For example, if
+     * the value specified is (20, 20), the RGB value [0, 0, 0] (black) is adjusted to [20, 20, 20] (0+20), RGB value
+     * [255, 255, 255] (white) is adjusted to [235, 235, 235] (255-20), and the color pixels remain unchanged in the
+     * image.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    grayscale?: [
+        number,
+        number
+    ];
+}
+/**
+ * Sets a content blur effect.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+export interface ContentBlur {
+    /**
+     * Blur radius. The value range is [0, +∞). The default value is **0**. A negative value, **NaN**, and **Infinity**
+     * are invalid and treated as the default value. A larger value indicates a more obvious blur effect. If the value is
+     * **0**, the content is not blurred.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    radius: number;
+    /**
+     * Grayscale blur, with two parameters in the value range of [0, 127]. The default value is [0, 0]. The color
+     * gradation of the black and white in the image is adjusted to create different shades of gray. The first parameter
+     * indicates the degree of brightening the black color, and the second parameter indicates the degree of darkening the
+     * white color. A larger value indicates a more obvious adjustment (black and white become more gray). For example, if
+     * the value specified is (20, 20), the RGB value [0, 0, 0] (black) is adjusted to [20, 20, 20] (0+20), RGB value
+     * [255, 255, 255] (white) is adjusted to [235, 235, 235] (255-20), and the color pixels remain unchanged in the
+     * image.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    grayscale?: [
+        number,
+        number
+    ];
+}
+/**
+ * Sets a foreground blur effect.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+export interface ForegroundBlur {
+    /**
+     * Blur radius. The value range is [0, +∞). The default value is **0**. A negative value, **NaN**, and **Infinity**
+     * are invalid and treated as the default value. A larger value indicates a more obvious foreground blur effect. If
+     * the value is **0**, the foreground is not blurred.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    radius: number;
+}

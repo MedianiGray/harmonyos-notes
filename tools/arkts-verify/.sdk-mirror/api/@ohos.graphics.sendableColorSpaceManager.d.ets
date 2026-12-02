@@ -1,0 +1,123 @@
+/*
+* Copyright (C) 2024 Huawei Device Co., Ltd.
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+* http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+/**
+ * @file Sendable Color Space Management
+ * @kit ArkGraphics2D
+ */
+import lang from '../arkts/@arkts.lang';
+import collections from '../arkts/@arkts.collections';
+import colorSpaceManager from '@ohos.graphics.colorSpaceManager';
+/**
+ * This module provides APIs for creating and managing sendable color space objects and obtaining basic attributes of
+ * sendable color spaces. It is applicable to scenarios where color space information needs to be transferred between
+ * multiple threads. It solves the problem that color management objects cannot be shared across threads, improving the
+ * efficiency and consistency of color processing.
+ *
+ * @syscap SystemCapability.Graphic.Graphic2D.ColorManager.Core
+ * @crossplatform
+ * @since 12
+ */
+declare namespace sendableColorSpaceManager {
+    /**
+     * The ISendable type alias is defined to align with the API specifications of the current module.
+     *
+     * @syscap SystemCapability.Graphic.Graphic2D.ColorManager.Core
+     * @crossplatform
+     * @since 12
+     */
+    type ISendable = lang.ISendable;
+    /**
+     * Implements management of color space objects. ColorSpaceManager is a core class used to manage and operate color
+     * space objects. It provides functions such as obtaining the color space type, white point value, and gamma value,
+     * and supports transfer between concurrent ArkTS instances.
+     *
+     * Before calling any of the following APIs, you must use [create()]{@link sendableColorSpaceManager.create} to create
+     * a color space manager.
+     *
+     * @syscap SystemCapability.Graphic.Graphic2D.ColorManager.Core
+     * @crossplatform
+     * @since 12
+     */
+    interface ColorSpaceManager extends ISendable {
+        /**
+         * Obtains the color space type.
+         *
+         * @returns { colorSpaceManager.ColorSpace } Color space type.
+         * @throws { BusinessError } 18600001 - The parameter value is abnormal. [since 12 - 22]
+         * @syscap SystemCapability.Graphic.Graphic2D.ColorManager.Core
+         * @crossplatform
+         * @since 12
+         */
+        getColorSpaceName(): colorSpaceManager.ColorSpace;
+        /**
+         * Obtains the white point value of the color space. The chromaticity coordinates [x, y] are returned, indicating
+         * the coordinates of the white point in the color space.
+         *
+         * @returns { collections.Array<number> } Coordinates [x, y] of the white point.
+         * @throws { BusinessError } 18600001 - The parameter value is abnormal. [since 12 - 22]
+         * @syscap SystemCapability.Graphic.Graphic2D.ColorManager.Core
+         * @crossplatform
+         * @since 12
+         */
+        getWhitePoint(): collections.Array<number>;
+        /**
+         * Obtains the gamma of the color space.
+         *
+         * @returns { number } Gamma of the color space.
+         * @throws { BusinessError } 18600001 - The parameter value is abnormal. [since 12 - 22]
+         * @syscap SystemCapability.Graphic.Graphic2D.ColorManager.Core
+         * @crossplatform
+         * @since 12
+         */
+        getGamma(): number;
+    }
+    /**
+     * Creates a criterion color space management instance that is sendable.
+     *
+     * @param { colorSpaceManager.ColorSpace } colorSpaceName - Type of the color space.
+     *     <br>**UNKNOWN** and **CUSTOM** cannot be used when creating standard color space objects.
+     * @returns { ColorSpaceManager } Sendable color space object created.
+     *     <br>This instance inherits from **ISendable** and can be passed by reference between concurrent ArkTS instances
+     *     (including the main thread and the worker threads of TaskPool or Worker). For details, see
+     *     [Using Sendable Objects](docroot://arkts-utils/sendable-guide.md).
+     * @throws { BusinessError } 401 - Parameter error. Possible cause: 1.Incorrect parameter type.
+     *     2.Parameter verification failed.
+     * @throws { BusinessError } 18600001 - The parameter value is abnormal.
+     * @syscap SystemCapability.Graphic.Graphic2D.ColorManager.Core
+     * @crossplatform
+     * @since 12
+     */
+    function create(colorSpaceName: colorSpaceManager.ColorSpace): ColorSpaceManager;
+    /**
+     * Creates a custom color space object that is sendable.
+     *
+     * @param { colorSpaceManager.ColorSpacePrimaries } primaries - Primaries of the color space.
+     * @param { number } gamma - Gamma value of the color space, which is a floating point number greater than 0.
+     * @returns { ColorSpaceManager } Sendable color space object created.
+     *     <br>The color space type is **CUSTOM**, which is one of the enumerated values of
+     *     [colorSpaceManager.ColorSpace]{@link @ohos.graphics.colorSpaceManager:colorSpaceManager.ColorSpace}.
+     *     <br>This instance inherits from **ISendable** and can be passed by reference between concurrent ArkTS instances
+     *     (including the main thread and the worker threads of TaskPool or Worker). For details, see
+     *     [Using Sendable Objects](docroot://arkts-utils/sendable-guide.md).
+     * @throws { BusinessError } 401 - Parameter error. Possible cause: 1.Incorrect parameter type.
+     *     2.Parameter verification failed.
+     * @throws { BusinessError } 18600001 - The parameter value is abnormal.
+     * @syscap SystemCapability.Graphic.Graphic2D.ColorManager.Core
+     * @crossplatform
+     * @since 12
+     */
+    function create(primaries: colorSpaceManager.ColorSpacePrimaries, gamma: number): ColorSpaceManager;
+}
+export default sendableColorSpaceManager;

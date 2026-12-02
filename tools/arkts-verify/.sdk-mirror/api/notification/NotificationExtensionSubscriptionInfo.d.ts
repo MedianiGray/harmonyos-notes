@@ -1,0 +1,44 @@
+/*
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License"),
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+/**
+ * @file Describes a notification extension subscription info
+ * @kit NotificationKit
+ */
+import type notificationExtensionSubscription from '../@ohos.notificationExtensionSubscription';
+/**
+ * The **NotificationExtensionSubscriptionInfo** module describes the information about notification extension
+ * subscription.
+ *
+ * @syscap SystemCapability.Notification.Notification
+ * @since 22
+ */
+export interface NotificationExtensionSubscriptionInfo {
+    /**
+     * Unique identifier of the device. When **type** is set to **SubscribeType.BLUETOOTH**, the corresponding
+     * Bluetooth device address is specified. Example: "11:22:33:AA:BB:FF".
+     *
+     * @syscap SystemCapability.Notification.Notification
+     * @since 22
+     */
+    addr: string;
+    /**
+     * Subscription type, specifying the subscription method for notification extension. Currently, only
+     * **SubscribeType.BLUETOOTH** is supported, indicating subscription to notifications via Bluetooth.
+     *
+     * @syscap SystemCapability.Notification.Notification
+     * @since 22
+     */
+    type: notificationExtensionSubscription.SubscribeType;
+}

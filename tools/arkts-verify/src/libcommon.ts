@@ -14,3 +14,4 @@ export * from './logic/ProgressMerge';
 export * from './logic/OfflineLogic';
 export * from './logic/AuthFlow';
 export * from './logic/NetFail';
+export * from './logic/ErrorHint';

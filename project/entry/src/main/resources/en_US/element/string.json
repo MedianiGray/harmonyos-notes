@@ -495,6 +495,10 @@
     {
       "name": "idx_store_unavailable",
       "value": "Local storage unavailable — check-ins will not be saved"
+    },
+    {
+      "name": "common_retry",
+      "value": "Try again"
     }
   ]
 }

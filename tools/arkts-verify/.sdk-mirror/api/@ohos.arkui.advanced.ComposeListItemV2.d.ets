@@ -1,0 +1,991 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License"),
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+/**
+ * @file
+ * @kit ArkUI
+ */
+/**
+ * Declare enum IconTypeV2
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+export declare enum IconTypeV2 {
+    /**
+     * Badge type.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    BADGE = 1,
+    /**
+     * Normal icon type.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    NORMAL_ICON = 2,
+    /**
+     * System icon type.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    SYSTEM_ICON = 3,
+    /**
+     * HeadSculpture type.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    HEAD_SCULPTURE = 4,
+    /**
+     * App icon type.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    APP_ICON = 5,
+    /**
+     * Preview type.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    PREVIEW = 6,
+    /**
+     * Longitudinal type.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    LONGITUDINAL = 7,
+    /**
+     * Vertical type.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    VERTICAL = 8
+}
+/**
+ * Callback function when operate the icon.
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+declare type OnActionCallback = () => void;
+/**
+ * Callback function when operate the checkbox/switch/radio.
+ *
+ * @param { boolean } value - The value  of checkbox/switch/radio.
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+declare type OnChangeCallback = (value: boolean) => void;
+/**
+ * Declare interface OperateIconV2Options
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+export interface OperateIconV2Options {
+    /**
+     * The content of text or the address of icon
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    value?: ResourceStr;
+    /**
+     * The content of text or the address of symbol
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    symbolStyle?: SymbolGlyphModifier;
+    /**
+     * Callback function when operate the icon
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    action?: OnActionCallback;
+    /**
+     * The accessibilityText of the icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    accessibilityText?: ResourceStr;
+    /**
+     * The accessibilityDescription of the icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    accessibilityDescription?: ResourceStr;
+    /**
+     * The accessibilityLevel of the icon.
+     *
+     * @default auto
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    accessibilityLevel?: string;
+}
+/**
+ * Declare type OperateIconV2
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+@ObservedV2
+export declare class OperateIconV2 {
+    /**
+     * The content of text or the address of icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public value: ResourceStr;
+    /**
+     * The content of text or the address of symbol
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public symbolStyle?: SymbolGlyphModifier;
+    /**
+     * Callback function when operate the icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public action?: OnActionCallback;
+    /**
+     * The accessibilityText of the icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public accessibilityText?: ResourceStr;
+    /**
+     * The accessibilityDescription of the icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public accessibilityDescription?: ResourceStr;
+    /**
+     * The accessibilityLevel of the icon.
+     *
+     * @default auto
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public accessibilityLevel?: string;
+    /**
+     * The constructor of OperateIconV2.
+     *
+     * @param { OperateIconV2Options } [options] - The options of OperateIconV2
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    constructor(options?: OperateIconV2Options);
+}
+/**
+ * Declare interface OperateCheckV2Options
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+export interface OperateCheckV2Options {
+    /**
+     * Whether is checked on default
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    isCheck?: boolean;
+    /**
+     * Callback function when operate the checkbox/switch/radio
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    onChange?: OnChangeCallback;
+    /**
+     * The accessibilityText of the checkbox/switch/radio
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    accessibilityText?: ResourceStr;
+    /**
+     * The accessibilityDescription of the checkbox/switch/radio.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    accessibilityDescription?: ResourceStr;
+    /**
+     * The accessibilityLevel of the checkbox/switch/radio.
+     *
+     * @default auto
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    accessibilityLevel?: string;
+}
+/**
+ * Declare type OperateCheckV2
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+@ObservedV2
+export declare class OperateCheckV2 {
+    /**
+     * Whether is checked on default.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public isCheck?: boolean;
+    /**
+     * Callback function when operate the checkbox/switch/radio.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public onChange?: OnChangeCallback;
+    /**
+     * The accessibilityText of the checkbox/switch/radio.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public accessibilityText?: ResourceStr;
+    /**
+     * The accessibilityDescription of the checkbox/switch/radio.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public accessibilityDescription?: ResourceStr;
+    /**
+     * The accessibilityLevel of the checkbox/switch/radio.
+     *
+     * @default auto
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public accessibilityLevel?: string;
+    /**
+     * The constructor of OperateCheckV2.
+     *
+     * @param { OperateCheckV2Options } [options] - The options of OperateCheckV2
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    constructor(options?: OperateCheckV2Options);
+}
+/**
+ * Declare interface OperateButtonV2Options
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+export interface OperateButtonV2Options {
+    /**
+     * The text on the button
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    text?: ResourceStr;
+    /**
+     * The accessibilityText of the button.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    accessibilityText?: ResourceStr;
+    /**
+     * The accessibilityDescription of the button.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    accessibilityDescription?: ResourceStr;
+    /**
+     * The accessibilityLevel of the button.
+     *
+     * @default auto
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    accessibilityLevel?: string;
+}
+/**
+ * Declare type OperateButtonV2
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+@ObservedV2
+export declare class OperateButtonV2 {
+    /**
+     * The text on the button.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public text?: ResourceStr;
+    /**
+     * The accessibilityText of the button.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public accessibilityText?: ResourceStr;
+    /**
+     * The accessibilityDescription of the button.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public accessibilityDescription?: ResourceStr;
+    /**
+     * The accessibilityLevel of the button.
+     *
+     * @default auto
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public accessibilityLevel?: string;
+    /**
+     * The constructor of OperateButtonV2.
+     *
+     * @param { OperateButtonV2Options } [options] - The options of OperateButtonV2
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    constructor(options?: OperateButtonV2Options);
+}
+/**
+ * Declare interface ContentItemV2Options
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+export interface ContentItemV2Options {
+    /**
+     * The type of icon
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    iconStyle?: IconTypeV2;
+    /**
+     * Sets the icon
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    icon?: ResourceStr;
+    /**
+     * Sets the symbol
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    symbolStyle?: SymbolGlyphModifier;
+    /**
+     * Sets the primaryText.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    primaryText?: ResourceStr;
+    /**
+     * Sets the secondaryText.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    secondaryText?: ResourceStr;
+    /**
+     * Sets the description.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    description?: ResourceStr;
+}
+/**
+ * Declare ContentItemV2
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+@ObservedV2
+export declare class ContentItemV2 {
+    /**
+     * The type of icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public iconStyle?: IconTypeV2;
+    /**
+     * Sets the icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public icon?: ResourceStr;
+    /**
+     * Sets the symbol.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public symbolStyle?: SymbolGlyphModifier;
+    /**
+     * Sets the primaryText.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public primaryText?: ResourceStr;
+    /**
+     * Sets the secondaryText.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public secondaryText?: ResourceStr;
+    /**
+     * Sets the description.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public description?: ResourceStr;
+    /**
+     * The constructor of ContentItemV2.
+     *
+     * @param { ContentItemV2Options } [options] - The options of ContentItemV2
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    constructor(options?: ContentItemV2Options);
+}
+/**
+ * Declare interface OperateItemV2Options
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+export interface OperateItemV2Options {
+    /**
+     * Sets the icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    icon?: OperateIconV2;
+    /**
+     * Sets the subIcon
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    subIcon?: OperateIconV2;
+    /**
+     * Sets the button
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    button?: OperateButtonV2;
+    /**
+     * Sets the toggle
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    toggle?: OperateCheckV2;
+    /**
+     * Sets the checkBox
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    checkbox?: OperateCheckV2;
+    /**
+     * Sets the radio
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    radio?: OperateCheckV2;
+    /**
+     * Sets the image
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    image?: ResourceStr;
+    /**
+     * Sets the symbolStyle
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    symbolStyle?: SymbolGlyphModifier;
+    /**
+     * Sets the text
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    text?: ResourceStr;
+    /**
+     * Sets the arrow
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    arrow?: OperateIconV2;
+}
+/**
+ * Declare OperateItemV2
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+@ObservedV2
+export declare class OperateItemV2 {
+    /**
+     * Sets the icon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public icon?: OperateIconV2;
+    /**
+     * Sets the subIcon.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public subIcon?: OperateIconV2;
+    /**
+     * Sets the button.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public button?: OperateButtonV2;
+    /**
+     * Sets the toggle.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public toggle?: OperateCheckV2;
+    /**
+     * Sets the checkBox.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public checkbox?: OperateCheckV2;
+    /**
+     * Sets the radio.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public radio?: OperateCheckV2;
+    /**
+     * Sets the image.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public image?: ResourceStr;
+    /**
+     * Sets the symbolStyle.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public symbolStyle?: SymbolGlyphModifier;
+    /**
+     * Sets the text.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public text?: ResourceStr;
+    /**
+     * Sets the arrow.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Trace
+    public arrow?: OperateIconV2;
+    /**
+     * The constructor of OperateItemV2.
+     *
+     * @param { OperateItemV2Options } [options] - The options of OperateItemV2
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    constructor(options?: OperateItemV2Options);
+}
+/**
+ * Declare ComposeListItemV2
+ *
+ * @syscap SystemCapability.ArkUI.ArkUI.Full
+ * @stagemodelonly
+ * @crossplatform
+ * @atomicservice
+ * @since 26.0.0
+ */
+@ComponentV2
+export declare struct ComposeListItemV2 {
+    /**
+     * The ContentItem.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Param
+    contentItemV2?: ContentItemV2;
+    /**
+     * The OperateItem.
+     *
+     * @syscap SystemCapability.ArkUI.ArkUI.Full
+     * @stagemodelonly
+     * @crossplatform
+     * @atomicservice
+     * @since 26.0.0
+     */
+    @Param
+    operateItemV2?: OperateItemV2;
+}

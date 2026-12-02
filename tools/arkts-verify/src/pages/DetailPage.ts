@@ -1,5 +1,6 @@
 import { StudyItem } from 'libcommon';
 import { Store } from 'libcommon';
+import { hintOf, ErrorHint } from 'libcommon';
 
 // NavDestination 子页：不是 @Entry 页面，所以不用去 main_pages.json 注册
 
@@ -18,6 +19,9 @@ export class DetailPage {
 
   done: boolean = false;
   saving: boolean = false;
+  // 写盘/同步失败不能只回滚状态就完事——用户得知道这次没存上
+  errText: string = '';
+  canRetry: boolean = false;
 
   aboutToAppear(): void {
     this.done = this.doneIds.includes(this.item.id);
@@ -28,6 +32,8 @@ export class DetailPage {
       return;
     }
     this.saving = true;
+    this.errText = '';
+    this.canRetry = false;
     const prevDoneIds: number[] = this.doneIds.slice();
     const prevDone: boolean = this.done;
 
@@ -51,6 +57,9 @@ export class DetailPage {
       // 写盘失败就把界面状态回滚，避免"看起来成功了其实没存"
       this.done = prevDone;
       this.doneIds = prevDoneIds;
+      const h: ErrorHint = hintOf(e as Error);
+      this.errText = h.text;
+      this.canRetry = h.retryable;
     } finally {
       this.saving = false;
     }
@@ -94,6 +103,25 @@ export class DetailPage {
           .onClick(() => {
             this.toggle();
           })
+
+        if (this.errText !== '') {
+          Text(this.errText)
+            .fontSize(12)
+            .fontColor('#B45309')
+            .width('100%')
+        }
+
+        if (this.canRetry) {
+          Button($r('app.string.common_retry'))
+            .width('100%')
+            .height(36)
+            .fontSize(13)
+            .backgroundColor('#FFFFFF')
+            .fontColor('#2A6399')
+            .onClick(() => {
+              this.toggle();
+            })
+        }
 
         Button($r('app.string.detail_back'))
           .width('100%')

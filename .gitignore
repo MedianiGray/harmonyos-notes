@@ -6,3 +6,7 @@ cloud/data.json
 cloud/blobs/
 cloud/backups/
 cloud/tls/*.bak
+
+# 类型检查用的 SDK 声明副本（26 MB，按需重建）
+verify-src/tools/arkts-verify/.sdk-mirror/
+verify-src/tools/arkts-verify/tsconfig.json

@@ -12,10 +12,17 @@ TSC="$SDK/build-tools/ets-loader/node_modules/typescript/bin/tsc"
 [ -f "$TSC" ] || { echo "SDK 里没有内置 tsc：$TSC"; exit 3; }
 [ -d "$SRC" ] || { echo "找不到源码目录：$SRC（用 SRC= 指定）"; exit 4; }
 
-# 0) SDK 自带的 ArkTS 注解语法（@interface）普通 TS 解析不了，就地降级（幂等）
-sed -i -e 's/export @interface/export interface/g' -e 's/@interface/interface/g' "$SDK"/arkts/*.d.ets "$SDK"/api/*.d.ets 2>/dev/null || true
+# 0) 在"副本"上降级：绝不能改官方 SDK 原件——@interface 是 ArkTS 专有语法，
+#    改坏后 hvigor 会直接编不过（这个坑真踩过一次）。
+MIRROR="$HERE/.sdk-mirror"
+if [ ! -d "$MIRROR/api" ] || [ ! -d "$MIRROR/kits" ] || [ ! -d "$MIRROR/component" ]; then
+  rm -rf "$MIRROR"
+  mkdir -p "$MIRROR"
+  cp -r "$SDK/api" "$SDK/kits" "$SDK/component" "$MIRROR"/
+fi
+node "$HERE/downgrade.mjs" "$MIRROR" >/dev/null 2>&1 || true
 
-sed "s|__SDK__|$SDK|g" "$HERE/tsconfig.template.json" > "$HERE/tsconfig.json"
+sed "s|__SDK__|$MIRROR|g" "$HERE/tsconfig.template.json" > "$HERE/tsconfig.json"
 
 # 1) 收集 struct 名（ArkTS 的组件类，调用即实例化）
 STRUCTS=$(grep -hoE 'struct[[:space:]]+[A-Za-z_$][A-Za-z0-9_$]*' "$SRC"/*.ets | awk '{print $2}' | paste -sd, -)
@@ -34,7 +41,7 @@ place CloudClient common/CloudClient
 place SessionsPage pages/SessionsPage
 place LoginPage pages/LoginPage
 place Reminder common/Reminder
-for lf in VersionRule ReminderLogic ProgressLogic WidgetLogic ProgressMerge OfflineLogic AuthFlow NetFail; do
+for lf in VersionRule ReminderLogic ProgressLogic WidgetLogic ProgressMerge OfflineLogic AuthFlow NetFail ErrorHint; do
   node "$HERE/convert.mjs" "$SRC/logic/$lf.ets" "$HERE/src/logic" >/dev/null
 done
 place ReminderPage pages/ReminderPage
@@ -64,6 +71,7 @@ place WidgetCard widget/pages/WidgetCard
   printf "export * from './logic/OfflineLogic';\n"
   printf "export * from './logic/AuthFlow';\n"
   printf "export * from './logic/NetFail';\n"
+  printf "export * from './logic/ErrorHint';\n"
 } > "$HERE/src/libcommon.ts"
 
 # 3) 跑检查

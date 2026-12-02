@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>34 · 重试按钮不该对密码错也亮 | 鸿蒙学习记录</title>
+<meta name="description" content="把错误分类接到界面：网络类给重试，业务类不给。顺带记一次真实事故——类型检查脚本把官方 SDK 改坏，构建直接挂。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
+    <nav class="links">
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html">32</a><a href="lesson-33.html">33</a><a href="lesson-34.html" aria-current="page">34</a>
+      <a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>重试按钮不该对密码错也亮</h1>
+  <p class="lead">上一课把错误分成「能重试」和「不能重试」两类，但那只活在逻辑层——界面上还是一句 message，用户看到一个按钮，按了还是同样的错。这一课把它接到页面上。</p>
+
+  <div class="meta">
+    <span class="chip ok">单测 105 条</span>
+    <span class="chip ok">资源 125 条</span>
+    <span class="chip ok">撞了一次真事故</span>
+  </div>
+
+  <h2>先定一句话：谁该看到重试</h2>
+  <p><code>hintOf(e)</code> 返回两样：一句给用户的文案、一个布尔决定要不要给按钮。网络类（断网、超时、未知）给，业务类（密码不对、邀请码无效）不给——后者重试只是让人把同样的错再犯一次。</p>
+  <p>判断靠 <code>instanceof NetFail</code>：只有被归一过的网络错误才有 <code>retryable</code>，业务错误一律不带按钮。</p>
+
+  <h2>再说一处更该改的：静默失败</h2>
+  <p>详情页原来写盘失败只做一件事——把开关状态回滚回去，界面上什么也不说。用户点了、看起来闪了一下、又变回去，不知道是没网还是坏了。现在补上提示与重试，重试就是再点一次，状态已回滚，等价于重新提交。</p>
+  <p>登录页原本把 <code>message</code> 直接塞进提示，现在换成 <code>hintOf</code> 的文案，并按 <code>retryable</code> 决定是否显示「重试一次」按钮。按钮调的是同一个 <code>submit()</code>，不新增路径，只新增入口。</p>
+
+  <h2>撞了一次真事故：门把被测的东西改坏了</h2>
+  <p>改完页面，构建直接挂：<code>10505001</code>，报 <code>@ohos.annotation.d.ets</code> 里「接口属性不能有初始值」。追下去发现是我自己的类型检查脚本——它为了跑 tsc，用 <code>sed</code> 把 <code>@interface</code> 就地降级成 <code>interface</code>，而它改的是<strong>官方 SDK 原件</strong>。ArkTS 的注解类声明被降级成普通接口，hvigor 自然编不过。</p>
+  <p>修法分两步：先把被改坏的两处声明恢复成 <code>@interface</code>，构建回到 SUCCESSFUL；再把脚本改成在 <code>api/</code>、<code>kits/</code>、<code>component/</code> 的<strong>副本</strong>上做降级，原件一个字都不碰。副本 26 MB，只在缺失时建一次，并已加进忽略清单。</p>
+  <p>这条教训比代码本身值钱：<strong>校验工具不能修改被测对象</strong>。它一旦顺手改了，你后面所有的 PASS 都在夸一个已经不存在的世界。</p>
+
+  <h2>结果与还没验的</h2>
+  <p>单测 98 → 105 条（<code>hintOf</code> 分类 6 条、空文案 1 条）；<code>args-check</code> 121 个调用点对 125 条资源；<code>ui-audit</code> 先报 4 处结构变动（两页各加一个交互点），确认后写入基线，复跑 0 FAIL 0 WARN；快照漂移 50 文件全对；HAP 3,716,282 B（+10,625 B）。</p>
+  <p>还没验：按钮在窄屏、深色模式与大字体下的实际排布——<code>ui-audit</code> 只能比对结构指纹，看不见挤压；真机上还要确认 <code>instanceof</code> 在跨模块传递后是否仍能识别（同一 HAR 内应无碍，但没有设备证据）。</p>
+
+  <p class="footer-note">新增：<code>logic/ErrorHint.ets</code>、资源 <code>common_retry</code>、类型检查的 SDK 副本与 <code>downgrade.mjs</code>；改动：<code>LoginPage</code> 与 <code>DetailPage</code> 的错误提示与重试入口。</p>
+</main>
+
+<footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # 界面文本纸面稿（中英对照 + 宽度估算）
 
-资源 124 条；被界面引用的 111 处；单行控件按估算 px 超 300 的 0 处。
+资源 125 条；被界面引用的 113 处；单行控件按估算 px 超 300 的 0 处。
 
 宽度单位是 em（CJK 一字记 1.0，ASCII 字母记 0.52），只用于排序与预警，不是像素。
 
@@ -13,6 +13,7 @@
 | detail_done | 已打卡 | Checked in | 3 / 4.94 | 1.65 | 否 | 91 |
 | detail_saving | 保存中… | Saving… | 3.9 / 4.02 | 1.03 | 是 | 88 |
 | detail_uncheck | 取消打卡 | Undo check-in | 4 / 6.5 | 1.63 | 否 | 123 |
+| common_retry | 重试一次 | Try again | 4 / 4.42 | 1.11 | 是 | 89 |
 | detail_back | 返回上一页 | Back | 5 / 2.08 | 0.42 | 是 | 61 |
 
 ## pages/Index.ets
@@ -64,6 +65,7 @@
 | login_invite_hint | 注册需要管理员发的邀请码，没有码就没有账号 | Registration needs an invite code from the admin | 20.9 / 23.14 | 1.11 | 否 | 287 |
 | login_ph_newpass | 新密码（至少 8 位） | New password (8+ chars) | 8.84 / 11.18 | 1.26 | 是 | 189 |
 | login_change_hint | 改密成功后所有设备的 token 立即作废（版本号 +1） | After a password change every device token is revoked (version +1) | 23.22 / 31.72 | 1.37 | 否 | 381 |
+| common_retry | 重试一次 | Try again | 4 / 4.42 | 1.11 | 是 | 85 |
 | login_btn_busy | 处理中… | Working… | 3.9 / 4.54 | 1.16 | 是 | 96 |
 | login_btn_register | 注册 | Create account | 2 / 7.02 | 3.51 | 否 | 130 |
 | login_btn_change | 确认改密 | Change password | 4 / 7.54 | 1.89 | 否 | 138 |
