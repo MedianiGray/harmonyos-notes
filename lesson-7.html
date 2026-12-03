@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>07 · 云开发的两种走法 | 鸿蒙学习记录</title>
-<meta name="description" content="鸿蒙云开发不一定从 AGC 账号开始：先用 AGC SDK 证明编译能过，再自建一套云函数/云数据库/云存储，把 ArkTS 客户端真编译进 HAP，三条链路实测通过。">
+<title>07 · 云开发是三层能力，不是一个账号 | 鸿蒙学习记录</title>
+<meta name="description" content="卡住云开发的是托管而不是能力。自建云函数、云数据库、云存储三层等价物，身份从共享 key 做到 Ed25519 双 token，再验并发、轮换、备份、自愈与多设备会话。">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -13,358 +13,53 @@
   <div class="wrap bar">
     <div class="brand"><a href="index.html">鸿蒙学习记录</a></div>
     <nav class="links">
-      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html" aria-current="page">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a>
-      <a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html">32</a><a href="lesson-33.html">33</a><a href="lesson-34.html">34</a><a href="lesson-35.html">35</a><a href="lesson-36.html">36</a><a href="lesson-37.html">37</a><a href="lesson-38.html">38</a><a href="lesson-39.html">39</a><a href="lesson-40.html">40</a><a href="roadmap.html">蓝图</a><a href="source/">源码</a>
+      <a href="lesson-1.html">01</a><a href="lesson-2.html">02</a><a href="lesson-3.html">03</a><a href="lesson-4.html">04</a><a href="lesson-5.html">05</a><a href="lesson-6.html">06</a><a href="lesson-7.html" aria-current="page">07</a><a href="lesson-8.html">08</a><a href="lesson-9.html">09</a><a href="lesson-10.html">10</a><a href="lesson-11.html">11</a><a href="lesson-12.html">12</a><a href="lesson-13.html">13</a><a href="lesson-14.html">14</a><a href="lesson-15.html">15</a><a href="lesson-16.html">16</a><a href="lesson-17.html">17</a><a href="lesson-18.html">18</a><a href="lesson-19.html">19</a><a href="lesson-20.html">20</a><a href="lesson-21.html">21</a><a href="lesson-22.html">22</a><a href="lesson-23.html">23</a><a href="lesson-24.html">24</a><a href="lesson-25.html">25</a><a href="lesson-26.html">26</a><a href="lesson-27.html">27</a><a href="lesson-28.html">28</a><a href="lesson-29.html">29</a><a href="lesson-30.html">30</a><a href="lesson-31.html">31</a><a href="lesson-32.html">32</a><a href="lesson-33.html">33</a><a href="lesson-34.html">34</a><a href="lesson-35.html">35</a><a href="lesson-36.html">36</a><a href="lesson-37.html">37</a><a href="lesson-38.html">38</a><a href="lesson-39.html">39</a><a href="lesson-40.html">40</a><a href="roadmap.html">蓝图</a><a href="source/">源码</a>
     </nav>
   </div>
 </header>
 
 <main class="wrap">
-  <h1>第 7 课：云开发，先把它跑起来</h1>
-  <p class="lead">云开发最容易卡在第一步："去 AGC 建项目。"这一步要华为账号和实名，卡住就全盘停。真正该先分清的是一件更朴素的事——<strong>云开发是三层能力，不是一个账号</strong>：云函数、云数据库、云存储。能力本身可以自己搭，账号只决定"谁来托管"。</p>
+  <h1>云开发是三层能力，不是一个账号</h1>
+  <p class="lead">教程把"端云一体化"讲成一个按钮：去 AGC 建项目。那一步要账号和实名，卡住就全停。拆开看更朴素——云函数、云数据库、云存储是三件独立的事，卡住的是<strong>托管</strong>，不是能力。</p>
 
-  <div class="toc">
-    <a href="#split">拆成三层</a>
-    <a href="#agc">AGC 那道门</a>
-    <a href="#probe">匿名能到哪</a>
-    <a href="#own">自建一套</a>
-    <a href="#client">客户端进包</a>
-    <a href="#order">先鉴权后托管</a>
-    <a href="#agc-adapter">AGC 适配层</a>
-    <a href="#signing">签名闭环</a>
-    <a href="#ops">并发与运维</a>
-    <a href="#selfheal">自愈与告警</a>
-    <a href="#sessions">多设备会话</a>
-    <a href="#switch">换真 AGC 要改几行</a>
-    <a href="#limit">边界</a>
-    <a href="#run">复跑</a>
+  <div class="meta">
+    <span class="chip ok">三层等价自建</span>
+    <span class="chip ok">SDK 匿名可装 3.3 MB</span>
+    <span class="chip ok">换 AGC 只改一个 json</span>
   </div>
 
-  <h2 id="split">一、先把云开发拆成三层能力</h2>
-  <p>教程里"端云一体化"讲得像一个按钮，实际是三件互相独立的事：</p>
+  <h2>一、三层能力，三个等价物</h2>
   <table>
-    <tr><th>能力</th><th>干什么</th><th>AGC 托管形式</th><th>自建等价物</th></tr>
-    <tr><td>云函数</td><td>服务端跑业务逻辑，客户端不存密钥</td><td>云函数（Node/Java 运行时）</td><td>一个 HTTP 端点</td></tr>
-    <tr><td>云数据库</td><td>结构化记录，带读写权限</td><td>CloudDB（对象类型 + 存储区）</td><td>JSON 文件或 SQLite</td></tr>
-    <tr><td>云存储</td><td>文件、图片、附件</td><td>CloudStorage</td><td>按 key 存对象的目录</td></tr>
+    <tr><th>能力</th><th>干什么</th><th>自建等价物</th></tr>
+    <tr><td>云函数</td><td>服务端跑逻辑，客户端不存密钥</td><td>一个 HTTP 端点</td></tr>
+    <tr><td>云数据库</td><td>结构化记录 + 读写权限</td><td>JSON 文件或 SQLite</td></tr>
+    <tr><td>云存储</td><td>文件、图片、附件</td><td>按 key 存对象的目录</td></tr>
   </table>
-  <p>分开看就明白：卡住的是"托管"，不是"能力"。能力先在自己机器上跑通，后面换托管只是换地址和鉴权。</p>
+  <p>能力先在自己机器上跑通，换托管只是换地址和凭据。</p>
 
-  <h2 id="agc">二、AGC 那道门，门槛到底在哪</h2>
-  <p>实测过的四道，按顺序卡：</p>
+  <h2>二、门槛在账号，编译端是通的</h2>
+  <p>AGC 四道门按顺序卡：账号 + 实名；建项目后三项服务还要各自开通；下载 <code>agconnect-services.json</code>；调试证书才能装真机。四道都不是配置，是身份与授权。</p>
+  <p>但 SDK 在公共 ohpm 源上，匿名可装。探针引用 <code>@hw-agconnect/cloud</code> 真打包后，HAP 从 180 KB 涨到 <strong>3.3 MB</strong>——它真进了 <code>modules.abc</code>。<strong>编译门槛是零，运行门槛才是账号。</strong>所以代码可以先写完、先编过，账号到位只补配置。</p>
+
+  <h2>三、自建一套，把身份做实</h2>
+  <p><code>cloud/server.mjs</code> 用 Node 内置 http，零第三方依赖：JSON 落盘当数据库、按 key 存目录当存储、四条端点当云函数，无凭据一律 <code>401</code>。</p>
+  <p>鉴权走三步：共享 <code>x-app-key</code> 只是临时；换成签发 token 后 <strong>uid 从 token 解、不信 query</strong>（改末位字符 <code>401</code>，拿 qzy 的票写 <code>user=lisi</code> 仍返 qzy 数据）；再补账号库：<code>scrypt</code> + 随机盐，注册要邀请码，无码 <code>403</code>、重复 <code>409</code>、密码短于 8 位 <code>400</code>、连错 5 次锁 60 秒 <code>429</code>。</p>
+  <p>再做成非对称：Ed25519 自签，<code>kid=fe6d4d69</code>；access 15 分钟、refresh 7 天且每次轮换（旧票 <code>401 refresh_revoked</code>）；<code>sid</code> 落库，登出即失效；<code>revoke-all</code> 让 <code>tokenVersion</code> 加一，全线作废。<strong>只用公钥就能独立验签</strong>，服务端不再既当运动员又当裁判。</p>
+  <p>不买证书也能加密：自签 CA 签服务端证书，TLS 起在 8443，客户端把 CA 的 PEM 固定进包（<code>caData</code>）。不带 CA 直连退 60，带上 <code>200</code>；<strong>只信这一张</strong>，换别的合法证书都连不上。</p>
+
+  <h2>四、跑通之后，真问题在运维条件下</h2>
   <ul>
-    <li><strong>华为账号 + 实名</strong>：developer.huawei.com 的云开发控制台要登录，未实名不能开 AGC 项目。这一步只能本人办。</li>
-    <li><strong>建 AGC 项目并开通三项服务</strong>：云函数、CloudDB、CloudStorage 各自要单独开通，不是建了项目就有。</li>
-    <li><strong>下载 agconnect-services.json</strong>：里面是 app_id、client 密钥、各服务的 region，客户端 SDK 初始化就吃这个文件。</li>
-    <li><strong>签名与真机</strong>：要装到真机还得有调试证书，同样走 AGC。</li>
-  </ul>
-  <p class="note">这四道里没有一道能靠"技术绕过"。它们是身份与授权，不是配置。</p>
-
-  <h2 id="probe">三、但编译端是通的：AGC SDK 匿名就能装</h2>
-  <p>关键发现：AGC 的鸿蒙 SDK 不在华为私有仓库，而在公共 ohpm 源 <code>ohpm.openharmony.cn</code> 上，匿名可查可下。</p>
-  <pre><code># entry/oh-package.json5
-"dependencies": {
-  "@hw-agconnect/cloud": "1.0.2"
-}
-
-ohpm install --all      # 4.5 秒，自动带出 hmcore@1.0.6 等依赖</code></pre>
-  <p>写个探针 <code>cloud/AgcProbe.ets</code>，<code>import cloud from '@hw-agconnect/cloud'</code>，在 EntryAbility 里打一行日志，然后真打包：</p>
-  <pre><code>BUILD SUCCESSFUL in 30 s
-entry-default-unsigned.hap  180 KB → 3.3 MB</code></pre>
-  <p>包体从 180 KB 涨到 3.3 MB，说明 SDK 真被链接进 <code>modules.abc</code>，不是"声明了一行依赖"。<strong>结论：AGC SDK 的编译门槛是零，运行门槛才是账号。</strong>这条结论很值钱——它意味着代码可以在没有账号的情况下先写完、先编译过、先被检查，等账号到位只补配置。</p>
-
-  <h2 id="own">四、自建一套等价的云</h2>
-  <p>在云主机上写 <code>cloud/server.mjs</code>：Node 内置 http，零第三方依赖，JSON 文件落盘，对象按 key 存目录。三十来行拿到三层能力，端口 8787，用 <code>x-app-key</code> 做最粗的鉴权。</p>
-  <table>
-    <tr><th>端点</th><th>对应能力</th><th>实测返回</th></tr>
-    <tr><td><code>POST /fn/lessons</code></td><td>云函数</td><td><code>{"requestId":"fn-...","list":[6 条课程]}</code></td></tr>
-    <tr><td><code>POST /fn/toggle</code></td><td>云函数写库</td><td><code>{"done":[3],"updatedAt":1796087322763}</code></td></tr>
-    <tr><td><code>GET /db/progress</code></td><td>云数据库</td><td><code>{"user":"qzy","done":[3],"total":6}</code></td></tr>
-    <tr><td><code>PUT /blob/{key}</code></td><td>云存储</td><td><code>{"key":"qzy-notes","bytes":30}</code></td></tr>
-  </table>
-  <p>无 key 的请求返回 401——这条也实测过，不是写在文档里假设的。</p>
-  <p>两个细节值得记：<code>toggle</code> 返回<strong>全量</strong> done 而不是"成功"，客户端以返回值为准，不做本地推测，多端才不会打架；<code>updatedAt</code> 用毫秒时间戳，方便后面做"谁的最后一次生效"。</p>
-
-  <h2 id="client">五、客户端：ArkTS 侧真编译进 HAP</h2>
-  <p><code>common/CloudClient.ets</code> 只做三件事：统一发请求、按类型解析、错误说人话。要点：</p>
-  <ul>
-    <li><code>createHttp()</code> 本身会抛，必须放进 <code>try</code>，否则异常时 <code>finally</code> 的 <code>destroy()</code> 根本走不到，句柄泄漏。这条是类型检查器揪出来的，和上一课 <code>RemoteLessons</code> 同一个毛病。</li>
-    <li>状态码分级：401 单独提示"APP_KEY 不匹配"，其它非 200 连同响应体一起抛，避免只看到一个数字。</li>
-    <li><code>JSON.parse</code> 后立刻 <code>as</code> 成 interface，ArkTS 禁止 <code>any</code> 在业务层流动。</li>
-    <li>地址常量单独拎出来：预览器用 <code>10.0.2.2</code> 指向宿主机，真机换局域网 IP 或域名。</li>
-  </ul>
-  <p>Index 页加了「自建云」按钮：先拉云函数清单，再读一次云数据库进度，两个结果一起回填界面。构建结果 <code>BUILD SUCCESSFUL</code>，类型检查 <code>error=0 warning=0</code>。</p>
-
-  <h2 id="order">六、顺序：先收鉴权，再换托管</h2>
-  <p>云开发最容易做反的一步是"先有账号再动手"。这里的次序按阻力排：</p>
-  <table>
-    <tr><th>步</th><th>做什么</th><th>外部依赖</th><th>能否自己闭环</th></tr>
-    <tr><td>1</td><td>三层能力跑通（云函数/库/存储）</td><td>一台能起进程的机器</td><td>能</td></tr>
-    <tr><td>2</td><td>收掉共享 key，换成服务端签发 token</td><td>无</td><td>能</td></tr>
-    <tr><td>3</td><td>客户端编译进包，两道校验清零</td><td>无</td><td>能</td></tr>
-    <tr><td>4</td><td>换 AGC 托管</td><td>账号 + 实名 + 三项服务开通</td><td>不能，等人</td></tr>
-    <tr><td>5</td><td>签名装真机</td><td>调试证书</td><td>不能，等人</td></tr>
-  </table>
-  <p>理由很直白：第 1–3 步的阻力是"写代码"，第 4–5 步的阻力是"别人给你授权"。把能自己闭环的先做完，等账号到位时只剩下换地址和换凭据——<strong>不会因为等授权而停工</strong>。反过来先等账号，前三步的成本一分没省，只是白等。</p>
-  <p class="note">共享 key 那版（<code>x-app-key</code>）不是最终形态，它只是第 1 步的临时凭据。第 2 步已经换成了 token。</p>
-
-  <h3>鉴权怎么换的</h3>
-  <p>服务端加一个换 token 的端点，其余全部改成 Bearer 校验，<strong>uid 从 token 里解出来，不再信 query 里的 <code>user</code></strong>：</p>
-  <pre><code>POST /auth/token {"user":"qzy"}
-→ {"token":"eyJzdWIi....","user":"qzy","expiresAt":1796091439902}
-
-之后所有请求： Authorization: Bearer &lt;token&gt;
-token = base64url(claims) + "." + HMAC-SHA256(claims, AUTH_SECRET)
-claims = {"sub":"qzy","exp":now+2h}</code></pre>
-  <p>实测四条：</p>
-  <table>
-    <tr><th>动作</th><th>结果</th></tr>
-    <tr><td>不带 token 调 <code>/fn/lessons</code></td><td><code>401</code></td></tr>
-    <tr><td>改掉 token 最后一个字符</td><td><code>401</code>（签名对不上）</td></tr>
-    <tr><td>拿 qzy 的 token，query 写 <code>user=lisi</code></td><td>仍返回 qzy 的数据（<code>{"user":"qzy","done":[3]}</code>）——冒充无效</td></tr>
-    <tr><td>用户名给 <code>"a"</code>（长度不合法）</td><td><code>400</code></td></tr>
-  </table>
-  <p>客户端侧对应改动：token 放模块级内存（不落盘、不进包、进程结束即失效），提前 60 秒续签；收到 401 就清缓存、下次自动重签。两处异常处理都补了 <code>catch</code>——<code>createHttp()</code> 也会抛，只写 <code>finally</code> 不写 <code>catch</code> 时类型检查器照样给 <code>TS28040</code>，这一条是它第二次替我抓到的。</p>
-  <p>换 AGC 时这一层同样不需要重写：AGC 由平台签发 token，客户端调 <code>cloud.callFunction</code> 时 SDK 自己带凭据，<code>ensureToken()</code> 整段可以删掉。</p>
-
-  <h3>把"谁都能给自己签一个"堵掉</h3>
-  <p>上一版 token 的毛病很直白：<code>POST /auth/token</code> 只认用户名，任何人写个名字就能换到 token——凭证机制有了，身份系统还是空的。第三步补的就是这一层，仍然零外部依赖：</p>
-  <ul>
-    <li><strong>账号库</strong>：口令用 <code>scrypt</code> + 每账号随机盐存哈希，库里没有明文，也没有可逆密文（实测：<code>grep harmony2026 data.json</code> 命中 0 次）。</li>
-    <li><strong>注册要邀请码</strong>：<code>INVITE_CODE</code> 走环境变量，没有码 <code>403</code>，不再是"谁都能开户"。重复注册 <code>409</code>，密码短于 8 位 <code>400</code>。</li>
-    <li><strong>登录要账号 + 密码</strong>：账号不存在与密码错误返回<strong>同一句</strong> <code>bad_credentials</code>，不泄漏"这个号存不存在"。</li>
-    <li><strong>失败锁定</strong>：同账号连错 5 次锁 60 秒，之后连对的密码也进不来，返回 <code>429</code> 带 <code>retryAfterMs</code>。</li>
-    <li><strong>后门已拆</strong>：只传 <code>{"user":"qzy"}</code> 不带密码，<code>401</code>。</li>
-  </ul>
-  <p>实测这一组：</p>
-  <table>
-    <tr><th>动作</th><th>结果</th></tr>
-    <tr><td>无邀请码注册</td><td><code>403 bad_invite</code></td></tr>
-    <tr><td>带邀请码注册 qzy</td><td><code>201 {"user":"qzy","role":"student"}</code></td></tr>
-    <tr><td>重复注册</td><td><code>409 user_exists</code></td></tr>
-    <tr><td>密码 <code>123</code></td><td><code>400 weak_password</code></td></tr>
-    <tr><td>只给用户名换 token</td><td><code>401</code>（后门已拆）</td></tr>
-    <tr><td>密码错</td><td><code>401 bad_credentials</code></td></tr>
-    <tr><td>账号 + 密码正确</td><td><code>200</code>，token 111 字符，claims 含 <code>role</code></td></tr>
-    <tr><td>连错 5 次后用对的密码</td><td><code>429 locked, retryAfterMs≈60s</code></td></tr>
-  </table>
-  <p>客户端对应改成 <code>login(user, password)</code>，并把 401 / 429 分开说人话（"账号或密码不对" / "登录过于频繁"），不再一律"换 token 失败"。</p>
-  <p class="note">诚实的边界：这仍是<strong>本地账号库</strong>，不是真身份源。密码写在客户端常量里是演示的权宜，真实项目由登录页输入或走校园统一认证——但这一步把"零门槛签发"关掉了，剩下的只是"身份从哪来"，不再是"有没有门"。</p>
-
-  <h3>再进一步：把身份层做成"非对称 + 可吊销 + 可多端"</h3>
-  <p>本地账号库解决了"有没有门"，但还有三个真问题没答：单密钥签名（服务端自己既签又验，别人无法独立确认）、token 发出去撤不回、多设备分不清。这三条不需要任何第三方，靠密码学就能补齐，而且<strong>形态与 AGC 的 token 一致</strong>：</p>
-  <ul>
-    <li><strong>Ed25519 非对称签名</strong>：首启自生成密钥对落盘 <code>keys/</code>，<code>kid</code> 取公钥指纹前 8 位（<code>fe6d4d69</code>），为日后轮换留位。签的只是 claims 字符串，<code>/auth/pubkey</code> 公开公钥——<strong>任何人都能独立验签，不需要共享任何秘密</strong>。</li>
-    <li><strong>access / refresh 双 token</strong>：access 15 分钟，refresh 7 天。claims 带 <code>sub / role / ver / sid / typ / kid / iat / exp</code>。</li>
-    <li><strong>refresh 轮换</strong>：每次刷新换新 <code>jti</code>，旧 refresh 立即失效，截获了也没法重复用。</li>
-    <li><strong>会话表</strong>：<code>sid</code> 落库，登出即删——该设备的 access 立刻 401，不用等它过期。另有 <code>GET /auth/sessions</code> 列设备。</li>
-    <li><strong>版本号吊销</strong>：<code>POST /auth/revoke-all</code> 把账号 <code>tokenVersion + 1</code>，全线已发 token 一夜作废（换密码 / 丢设备用）。</li>
-  </ul>
-  <p>实测这一组（都跑在真服务上，不是推断）：</p>
-  <table>
-    <tr><th>动作</th><th>结果</th></tr>
-    <tr><td>登录</td><td><code>200</code>，access 257 字符、refresh 269 字符，带 <code>sid</code></td></tr>
-    <tr><td>带 access 调云函数 / 不带</td><td><code>200</code> / <code>401</code></td></tr>
-    <tr><td><strong>只用公钥独立验签</strong></td><td><code>true</code>，可读出 <code>{"sub":"qzy","role":"student","kid":"fe6d4d69"}</code></td></tr>
-    <tr><td>refresh 换新</td><td><code>200</code>，<code>sid</code> 不变（同一会话续命）</td></tr>
-    <tr><td>拿旧 refresh 再用一次</td><td><code>401 refresh_revoked</code>（轮换生效）</td></tr>
-    <tr><td>登出后拿原 access 调业务</td><td><code>401</code>（会话已删，不等过期）</td></tr>
-    <tr><td>revoke-all 后拿原 access</td><td><code>401</code>，<code>tokenVersion: 1</code></td></tr>
-    <tr><td>把 <code>ACCESS_TTL</code> 压到 2.5 秒：立即 / 4 秒后 / refresh 后</td><td><code>200</code> / <code>401</code> / <code>200</code></td></tr>
-  </table>
-  <p class="note">独立验签那一条是整个身份层的分水岭：<strong>服务端不再"既当运动员又当裁判"</strong>。把公钥交给任何第三方，它都能自己判断这张票是不是这个服务端签的、什么时候过期——这正是 AGC 托管 token 的验证方式，也是"换托管"时唯一不用重写的东西。</p>
-  <p>客户端随之升级：内存里存 access + refresh，<code>ensureAccess()</code> 提前 60 秒续签；业务调用收到 401 只重试<strong>一次</strong>（先 refresh，refresh 也废了才重新登录），杜绝死循环。ArkTS 编译器在这一轮又拦下两个真错：条件表达式产出的 header 字面量被 <code>arkts-no-untyped-obj-literals</code> 拒绝（改成单形状字面量）、Index 页还在用旧的单参数签名。</p>
-
-  <h3>最后一条：把 HTTP 明文换成"自签 CA + 证书固定"</h3>
-  <p>买证书要域名、要备案、要等审核——这三样都不在手上。但 TLS 本身不需要这些：<strong>自签一个 CA，用它签服务端证书，客户端只信这张 CA</strong>，链路就加密了，中间人也插不进来（除非 CA 私钥外泄）。openssl 在本机就能做完：</p>
-  <pre><code># 1. CA（10 年，带 CA:TRUE）
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out ca.key
-openssl req -x509 -new -key ca.key -days 3650 -subj "/CN=HarmonyLearn Local CA" \
-  -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign" -out ca.pem
-
-# 2. 服务端证书：SAN 同时覆盖模拟器与真机会连的地址
-openssl req -new -key server.key -subj "/CN=cloud.harmony.local" -out server.csr
-openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -days 825 -sha256 \
-  -extfile &lt;(printf "subjectAltName=DNS:cloud.harmony.local,DNS:localhost,IP:127.0.0.1,IP:10.0.2.2\nextendedKeyUsage=serverAuth\n") \
-  -out server.pem</code></pre>
-  <p>node 侧多起一个 TLS 端口，业务处理函数原样复用（<code>server.listeners('request')[0]</code>），http 8787 留作调试：</p>
-  <pre><code>createTlsServer({ cert: readFileSync('tls/server.pem'), key: readFileSync('tls/server.key') }, handler)
-  .listen(8443)   # cloud tls on :8443 (self-signed CA)</code></pre>
-  <p>实测这一组：</p>
-  <table>
-    <tr><th>动作</th><th>结果</th></tr>
-    <tr><td><code>curl --cacert tls/ca.pem https://127.0.0.1:8443/health</code></td><td><code>200 {"ok":true,"kid":"fe6d4d69"}</code></td></tr>
-    <tr><td>不给 CA 直接连</td><td><code>curl exit 60</code>（证书链校验失败，连不上）</td></tr>
-    <tr><td>带 CA 走完整鉴权</td><td><code>200</code>，正常换到双 token</td></tr>
-  </table>
-  <p>客户端用的是 <code>caData</code>——直接把 CA 的 PEM 字符串固定进包，不依赖设备系统信任库：</p>
-  <pre><code>const CA_PEM: string = '-----BEGIN CERTIFICATE-----\n...'   // 公钥证书，不是秘密
-http.request('https://10.0.2.2:8443/fn/lessons', { caData: CA_PEM, ... })</code></pre>
-  <p class="note">固定 CA 的含义要说准：<strong>换成任何别的证书都不行</strong>，包括公网 CA 签的合法证书——因为只信这一张。这是"宁可连不上，也不连错"的取舍，代价是换证书要重发包，收益是模拟器里不用往系统信任库塞证书。</p>
-
-  <h3 id="agc-adapter">AGC 适配层：把"等账号"缩到一个 json</h3>
-  <p>账号能做的最后一件事是下载 <code>agconnect-services.json</code>。除此之外的代码，现在全部写完并编译进包了——<code>common/AgcCloud.ets</code> 与 <code>CloudClient</code> 接口一模一样，界面里的写法只有一句：</p>
-  <pre><code>const useAgc = await initAgc(ctx);                       // 读 rawfile/agconnect-services.json
-const list = useAgc ? await agcLessons() : await cloudLessons();</code></pre>
-  <ul>
-    <li><code>initAgc()</code> 用 <code>resourceManager.getRawFileContent</code> 读配置，<code>JSON.parse</code> 后交给 <code>initialize(ctx, json)</code>；文件不存在返回 <code>false</code>，<strong>不假装成功</strong>，直接降级到自建云。</li>
-    <li>云函数 <code>cloud.callFunction({ name, params })</code>、云存储 <code>cloud.storage().upload({ localPath, cloudPath })</code> 都按 SDK 真实声明调用，编译通过（HAP 3.4 MB）。</li>
-    <li>踩到两个坑：<code>@hw-agconnect/hmcore</code> 是传递依赖，直接 import 会"找不到模块"，必须写进 <code>entry/oh-package.json5</code>；<code>initialize</code> 的参数是 <code>JsonTypeInfo</code>，传 <code>object</code> 会被 ArkTS 拒（缺 6 个必填属性）。</li>
+    <li><strong>并发丢更新</strong>：原来每请求各 <code>load()</code> 快照，<code>await</code> 期间被覆盖。改内存单库 + 写临时文件再 <code>rename</code>；101 个并发 toggle，1.55 秒、0 失败，终态 <code>[3]</code>。</li>
+    <li><strong>轮换与备份</strong>：只重签服务端证书、沿用 CA，客户端不用重发；备份翻一个字节即拒绝还原，还原到空目录能直接起服务、<code>kid</code> 相同。</li>
+    <li><strong>自愈</strong>：<code>watch.mjs</code> 零依赖做探活、拉活、水位、证书到期。<code>kill -9</code> 约 <strong>1 秒</strong>拉起；冻住则 3 次失败后升级 <code>SIGKILL</code>。首版没上闸，一轮重置两次，加 <code>resetting</code> 标志后只 1 次。</li>
+    <li><strong>多设备与吊销</strong>：<code>SessionsPage</code> 能踢单台，被踢那台立即 <code>401</code>，其他设备不受影响。包里不再有密码，被吊销是硬停止，<code>401</code> 只重试一次 refresh、<strong>绝不自动重登</strong>（<code>/auth/token</code> 统计 0 次）。</li>
   </ul>
 
-  <h3 id="signing">签名闭环：unsigned → signed，并做篡改反证</h3>
-  <p>HAP 打出 unsigned 版只能算"编译通过"，装不上。SDK 里其实自带一整套 OpenHarmony 证书和签名工具（<code>toolchains/lib/OpenHarmony.p12</code>、<code>OpenHarmonyProfileRelease.pem</code>、<code>hap-sign-tool.jar</code>），不需要任何账号：</p>
-  <pre><code># 1. 应用证书取 profile 模板里那张，与 keystore 私钥配对；CA 从 p12 导出，拼成链
-# 2. profile 改成自己的 bundle 名，有效期改到当下（模板里的早已过期）
-java -jar hap-sign-tool.jar sign-profile -keyAlias "openharmony application profile release" ...
-java -jar hap-sign-tool.jar sign-app     -keyAlias "openharmony application release" ...
-java -jar hap-sign-tool.jar verify-app   -inFile signed.hap -outCertChain v.cer -outProfile v.p7b</code></pre>
-  <p>实测：</p>
-  <table>
-    <tr><th>动作</th><th>结果</th></tr>
-    <tr><td>签 profile</td><td><code>sign-profile success</code></td></tr>
-    <tr><td>签 HAP</td><td><code>Sign Hap success!</code>，3,538,768 字节</td></tr>
-    <tr><td>验签</td><td><code>Digest verify result: true</code> / <code>verify permission sign success</code> / <code>Verify success</code></td></tr>
-    <tr><td>翻掉中间一个字节再验</td><td><code>verify merkle tree bytes failed</code>——签名确实覆盖内容</td></tr>
-  </table>
-  <p>路上踩了三个错误码，都记在脚本注释里：<code>11012005 Not support file</code>（<code>-outCertChain</code> 后缀必须是 <code>.cer</code>）、<code>11013004 Profile cert must a cert chain</code>（单证书不行，要拼 CA）、<code>11013002 Signature does not match</code>（不能用 keytool 直接导出的自签证书，要用模板里那张）。</p>
-  <p class="note">这一步的边界要说清：<strong>signed ≠ 能装</strong>。装真机还差设备与调试 profile（HarmonyOS 真机要 UDID 白名单，走 AGC）。但"包是签过的、签名经官方工具验过、篡改会被抓"这三件事已经落地，剩下的是设备侧，不是构建侧。</p>
+  <h2>五、换真 AGC 要改什么</h2>
+  <p>业务层不动，只换 <code>call()</code> 的实现，凭据与刷新归平台，吊销走 AGC。代码侧 <code>AgcCloud.ets</code> 已同接口，界面只多一句：读得到配置走 AGC，读不到返回 <code>false</code>、<strong>不假装成功</strong>，降级自建云。</p>
+  <p class="note">边界：账号库是本地文件不是身份源；私钥是明文 PEM 无 KMS；CA 私钥泄漏即全体可伪造；8787 只作调试；<code>AUTH_SECRET</code> 默认值必须换；云函数无隔离配额；AGC 真调用仍未验，那要账号。</p>
 
-  <h3 id="ops">从"能跑"到"能运维"：并发、轮换、备份、开机自启</h3>
-  <p>跑通之后真正的洞不是功能，是运维条件下的正确性。这一层同样不需要账号，四条都实测：</p>
-  <p><strong>1. 并发丢更新。</strong>原来每个请求各自 <code>load()</code> 一份 JSON 快照，<code>await</code> 期间别人改的就被覆盖。改成进程内只有一份内存库 + 原子写（写 <code>.tmp</code> 再 <code>rename</code>）：</p>
-  <table>
-    <tr><th>动作</th><th>结果</th></tr>
-    <tr><td>101 个并发请求同时 toggle 第 3 课</td><td>1.55 秒完成，失败 0 次</td></tr>
-    <tr><td>最终状态</td><td><code>[3]</code>（101 是奇数，奇偶一致）</td></tr>
-    <tr><td>磁盘 JSON vs 内存</td><td><code>[3]</code>，一致</td></tr>
-  </table>
-  <p><strong>2. 证书轮换。</strong>只重签服务端证书、沿用原 CA，客户端固定的 CA 一个字不用改：</p>
-  <pre><code>轮换前指纹 44:50:CD:21:A9:19:8C:43:…
-轮换后指纹 E1:F4:87:A3:51:B9:05:90:…
-换证后 curl --cacert ca.pem https://127.0.0.1:8443/health → 200</code></pre>
-  <p>脚本先 <code>openssl verify</code> 新证书，验过才替换并留 <code>.bak</code>；验不过就回滚。这条决定了"证书到期不用重发 App"。</p>
-  <p><strong>3. 备份与还原。</strong>tar 打包数据、对象、签名密钥、TLS，旁边写 <code>.sha256</code>；还原前先校验：</p>
-  <table>
-    <tr><th>动作</th><th>结果</th></tr>
-    <tr><td>把备份翻一个字节后还原</td><td><code>校验不通过，拒绝还原</code></td></tr>
-    <tr><td>正常还原到空目录</td><td>文件齐全，<code>data.json</code> 与原库 <code>diff</code> 一致</td></tr>
-    <tr><td>用还原出来的目录直接起服务</td><td>8790/8444 起来，<code>kid</code> 相同，登录 200，进度仍是 <code>[3]</code></td></tr>
-  </table>
-  <p>最后一条是关键：<strong>备份不是"能解开"，是"解开能直接跑"</strong>。所以还原后的实例是独立端口真起来验的。</p>
-  <p><strong>4. 部署形态。</strong>systemd 单元 + nginx 入口，两份配置都做了可验证的检查：</p>
-  <ul>
-    <li><code>systemd-analyze verify harmony-cloud.service</code> → 退出码 <code>0</code>；单元里关掉提权（<code>NoNewPrivileges</code>）、只允许写自己四个路径（<code>ReadWritePaths</code>）、<code>UMask=0077</code>，密钥不会被别人读到。</li>
-    <li>nginx 作为 TLS 终止与统一入口，<code>nginx -t</code> → <code>syntax is ok / test is successful</code>，并且真跑起来走通了：<code>https://127.0.0.1:9443/health</code> 返回 200、经代理登录拿到 token。登录接口单独 <code>limit_req</code>，挡住撞库。</li>
-  </ul>
-  <p class="note">边界：本机没有 docker/systemd 运行时（pid 1 是 dumb-init），所以容器化没做——不做没验过的东西。systemd 只做了语法与单元检查，没有真当服务跑；nginx 是同一份配置换路径后真跑通的。</p>
-
-  <h3 id="selfheal">自愈与告警：崩了、卡了、满了、要过期了</h3>
-  <p><code>ops/watch.mjs</code> 把四件事合成一个零依赖进程：探活、拉活、水位、到期。全部用 Node 内置能力（<code>statfsSync</code> 算磁盘、<code>X509Certificate</code> 读证书有效期），不依赖 openssl 命令。</p>
-  <table>
-    <tr><th>故障</th><th>制造方式</th><th>实测结果</th></tr>
-    <tr><td>进程崩了</td><td><code>kill -9</code> 子进程</td><td><code>01:58:34.528</code> 退出 → <code>01:58:35.536</code> 新进程起，约 <strong>1 秒</strong>，健康 200</td></tr>
-    <tr><td>进程卡死</td><td><code>SIGSTOP</code> 冻住（不响应 SIGTERM）</td><td>3 次探活失败 → 重置 → 5 秒后升级 SIGKILL → 新进程 10608，健康 200</td></tr>
-    <tr><td>磁盘水位</td><td>阈值压到 40%（实际 51.6%）</td><td><code>alert: true</code>，<code>exit 1</code>；阈值 80% 时 <code>alert: false</code>、<code>exit 0</code></td></tr>
-    <tr><td>证书将过期</td><td>签一张 20 天效期证书喂进去</td><td><code>daysLeft: 19 &lt; 30</code>，<code>alert: true</code>，<code>exit 1</code>；真实证书 <code>824</code> 天，<code>exit 0</code></td></tr>
-    <tr><td>日志膨胀</td><td>塞到 <code>6,001,546</code> 字节</td><td>切出 <code>.bak</code>，新日志 <code>186</code> 字节</code></td></tr>
-  </table>
-  <p>两个设计细节值得记：</p>
-  <ul>
-    <li><strong>重置要上闸。</strong>第一版卡死测试里，SIGTERM 被冻住的进程忽略，探活继续失败，于是又触发一次重置，日志里出现两条 <code>重置子进程</code>。加 <code>resetting</code> 标志后，同一轮只触发 <strong>1 次</strong>，剩下的交给 5 秒后的 SIGKILL 升级。</li>
-    <li><strong>告警与流水分离。</strong>所有事件进 <code>watch.log</code>（JSON 行），只有 <code>alert</code> 级别另写一份 <code>alerts.log</code>，接 <code>ALERT_WEBHOOK</code> 就推出去，失败不阻塞主流程。</li>
-  </ul>
-  <p class="note">边界：这是"自己看着自己"——守护进程本身死了没人重启，生产上要叠 systemd 的 <code>Restart=on-failure</code> 或外部探活；阈值是静态的，没有做动态基线。</p>
-
-  <h3 id="sessions">多设备会话：看得见、踢得掉</h3>
-  <p>身份层里 <code>sid</code> 与吊销如果只停在接口，等于没做——学生端看不到"我到底在哪几台设备上登着"，也踢不掉丢的那台。这一层补成界面：</p>
-  <ul>
-    <li><strong>服务端</strong>：会话记录加 <code>ip</code> 与 <code>expireAt</code>；新增 <code>POST /auth/sessions/revoke {sid}</code>，只能踢自己的会话（按 token 里的 uid 校验），踢当前会话等于登出自己；列表返回 <code>current</code> 标记。</li>
-    <li><strong>会话不会无限长</strong>：<code>load()</code> 里按 <code>expireAt</code> 清理过期会话。之前攒了 8 条测试会话，加清理后登录一次只剩 1 条。</li>
-    <li><strong>客户端</strong>：<code>cloudSessions()</code> / <code>cloudRevokeSession(sid)</code>；新增 <code>SessionsPage</code>（NavDestination 子页），首页工具栏加「设备」入口。</li>
-    <li><strong>界面</strong>：设备名 + IP + "x 分钟前活跃" + 本机标；每行一个「踢下线」，本机显示「退出本机」。</li>
-  </ul>
-  <p>实测：</p>
-  <table>
-    <tr><th>动作</th><th>结果</th></tr>
-    <tr><td>phone / tablet / linux-vm 三台登录</td><td>会话 3 条，<code>phone</code> 的 <code>current</code> 为 <code>true</code></td></tr>
-    <tr><td>用 phone 踢掉 tablet</td><td><code>200 {"ok":true,"self":false}</code></td></tr>
-    <tr><td>tablet 拿原 access 再调业务</td><td><code>401</code>（会话已删，不等过期）</td></tr>
-    <tr><td>phone / linux-vm 是否受影响</td><td>都还是 <code>200</code></td></tr>
-    <tr><td>踢一个不存在的 sid</td><td><code>404 no_such_session</code></td></tr>
-    <tr><td>过期会话清理后</td><td>会话数从 8 降到 1</td></tr>
-  </table>
-  <p>ArkTS 又拦下一个真错：<code>NavDestination</code> 上没有 <code>titleMode</code>（那是 <code>Navigation</code> 的属性），改 <code>hideTitleBar(false)</code> 才编过。</p>
-  <p class="note">边界：踢下线只是删服务端会话。客户端侧"被吊销即清凭据、不自动重登"的开关在下一节补上（见「包里不再有密码」）。</p>
-
-  <h3 id="nopw">包里不再有密码：账号页三态与"被吊销不重登"</h3>
-  <p>前面留了两个已知缺口：包体里写死 <code>qzy/harmony2026</code>；被踢下线后客户端还会偷偷自动重登。这两个都得在客户端修，服务端只补一个端点。</p>
-  <ul>
-    <li><strong>服务端</strong>：新增 <code>POST /auth/password {oldPassword,newPassword}</code>。验旧密 → 换新盐重哈希 → <code>tokenVersion+1</code> → 删该 uid 全部会话。旧密码错返 <code>401 bad_credentials</code>，新密码短于 8 位返 <code>400 weak_password</code>。</li>
-    <li><strong>客户端去掉常量</strong>：删掉 <code>ACCOUNT</code> / <code>PASSWORD</code>，凭据改为 <code>login(user,password)</code> 传入；<code>isLoggedIn()</code>、<code>loggedUser()</code>、<code>isRevoked()</code> 三个状态查询给界面用。</li>
-    <li><strong>吊销语义改成硬停止</strong>：<code>refreshPair()</code> 拿到非 200 就地 <code>clearAuth()</code> 并置 <code>revoked=true</code>；<code>ensureAccess()</code> 与 <code>call()</code> 开头先看 <code>revoked</code> 直接抛"会话已被吊销，请重新登录"。<strong>401 只重试一次 refresh，失败不再降级到 login。</strong>旧代码那句 <code>await login(ACCOUNT, PASSWORD)</code> 就是"踢了又自己爬回来"的根源。</li>
-    <li><strong>账号页</strong> <code>LoginPage</code>：登录 / 注册 / 改密三态同页。登录成功 <code>stack.pop()</code> 回首页；注册要邀请码，成功不自动登录（少一条自动流程就少一个坑）；改密成功提示"所有设备已下线"。已登录时顶部显示当前账号与「登出本机」。</li>
-    <li><strong>首页接入</strong>：工具栏第一个按钮显示 <code>loggedUser()</code> 或「账号」；未登录点「云端同步」会直接引导去账号页，不再用隐藏常量硬登。</li>
-  </ul>
-  <p>为了证明"不自动重登"不是嘴上说说，写了一个与 <code>CloudClient.ets</code> 状态机同构的 Node 模拟器 <code>cloud/ops/client-policy-test.mjs</code>，直接打真服务端，并统计 <code>/auth/token</code> 的调用次数：</p>
-  <table>
-    <tr><th>断言</th><th>结果</th></tr>
-    <tr><td>邀请码注册新账号（每轮随机用户名）</td><td><code>201</code></td></tr>
-    <tr><td>两台设备登录</td><td>会话 2 条</td></tr>
-    <tr><td>phone 踢掉 tablet，tablet 再调业务</td><td>抛「会话已被吊销，请重新登录」</td></tr>
-    <tr><td>被踢后 <code>/auth/token</code> 调用数</td><td><strong>不变</strong>（0 次自动重登）</td></tr>
-    <tr><td>phone 是否被牵连</td><td><code>/db/progress</code> 仍 <code>200</code></td></tr>
-    <tr><td>改密 <code>sessionsCleared</code></td><td><code>200</code>，清掉 1 条以上</td></tr>
-    <tr><td>改密后原 access / 原 refresh</td><td>抛错，且同样 0 次自动重登</td></tr>
-    <tr><td>新密码登录 / 旧密码登录</td><td><code>200</code> / <code>401</code></td></tr>
-  </table>
-  <p>改密接口的服务端直测也单跑了一遍：旧密错 <code>401</code>、正确改密 <code>200 {"tokenVersion":1,"sessionsCleared":2}</code>、旧 access 与旧 refresh 都 <code>401</code>、旧密码登录 <code>401</code>、新密码 <code>200</code>。</p>
-  <p>双通道校验：<code>BUILD SUCCESSFUL</code>（HAP <code>3,537,754</code> 字节），<code>arkts-verify</code> 把 <code>LoginPage.ets</code> 加进 place 列表后 <code>error=0 warning=0</code>。</p>
-  <p class="note">还剩的边界：登录态只在内存里，退出应用就得重登（没做"记住登录"，因为把 refresh 落盘等于把长期凭据写在设备上）；没有验证码/找回密码；账号库仍是本地文件。</p>
-
-  <h2 id="switch">七、换真 AGC 到底要改几行</h2>
-  <p>业务层不动，只换 <code>call()</code> 的实现：</p>
-  <table>
-    <tr><th>自建写法</th><th>AGC 写法</th></tr>
-    <tr><td><code>POST /fn/lessons</code></td><td><code>cloud.callFunction({ name:'lessons', version:1, params:{...} })</code></td></tr>
-    <tr><td><code>GET /db/progress</code></td><td><code>cloud.database().zone('progress').query()</code></td></tr>
-    <tr><td><code>PUT /blob/{key}</code></td><td><code>cloud.storage().uploadFile({...})</code></td></tr>
-    <tr><td>自签 Ed25519 + <code>/auth/pubkey</code></td><td>平台签发的 JWT，公钥由 AGC 分发</td></tr>
-    <tr><td><code>/auth/refresh</code> 轮换</td><td>SDK 内部自动刷新</td></tr>
-    <tr><td><code>tokenVersion</code> 吊销</td><td>AGC 侧用户/设备管理</td></tr>
-  </table>
-  <p>差别只在"谁托管、谁签发凭据"。所以先自建不是绕路，是<strong>把接口形状先钉死</strong>，换托管时不用重写业务。</p>
-
-  <h2 id="limit">八、边界（这段别跳过）</h2>
-  <ul>
-    <li>账号库是本地库，不是真身份源：注册门槛是邀请码，管理员发码；改密已接进账号页，改密即全设备下线。</li>
-    <li>私钥在服务器本地 <code>keys/</code> 明文 PEM（权限 600），没有 HSM / KMS；单进程内存验签，重启后旧 token 仍有效（密钥落盘），但换密钥等于全员下线。</li>
-    <li>TLS 只到"链路加密 + 证书固定"：没有 OCSP / 吊销列表，CA 私钥就在服务器本地（<code>tls/ca.key</code>，权限 600），它泄漏等于全体中间人可伪造。</li>
-    <li>http 8787 端口仍开着，只作本地调试；真机部署应只留 8443。</li>
-    <li>包体里已经没有账号密码，凭据由 <code>LoginPage</code> 输入、只存内存；但仍没有验证码、找回密码、多因素。</li>
-    <li><code>AUTH_SECRET</code> 默认值是写死的 <code>demo-secret-change-me</code>，上线必须用环境变量换掉，且不能进仓库。</li>
-    <li>没有 HTTPS，明文传输；只在局域网或调试期用。</li>
-    <li>JSON 文件单机写，多人并发会丢更新；要并发就上 SQLite 事务或真数据库。</li>
-    <li>云函数没有隔离与配额，一个死循环会拖垮整个进程。</li>
-    <li>AGC 侧仍未验证的部分：真实云函数调用、CloudDB 权限、agconnect-services.json 初始化——这些要账号，属本人操作。</li>
-  </ul>
-
-  <h2 id="run">九、自己复跑</h2>
-  <pre><code># 起自建云
-cd cloud &amp;&amp; ./start.sh            # 或 PORT=8787 node server.mjs
-
-# 三条链路自查
-AUTH_SECRET=demo-secret-change-me PORT=8787 node server.mjs
-T=$(curl -s -X POST -d '{"user":"qzy"}' localhost:8787/auth/token | jq -r .token)
-curl -s -H "Authorization: Bearer $T" -X POST localhost:8787/fn/lessons   # 课程清单
-curl -s -H "Authorization: Bearer $T" -X POST -d '{"lessonId":3}' localhost:8787/fn/toggle
-curl -s -H "Authorization: Bearer $T" localhost:8787/db/progress          # uid 来自 token
-
-# 端侧真编译
-cd ../hvigor-project &amp;&amp; ./build.sh
-# 类型检查
-cd ../tools/arkts-verify &amp;&amp; SDK=&lt;clt&gt;/sdk/26.0.0 SRC=../../source ./run.sh</code></pre>
-  <p>源码与云服务都在仓库里：<a href="cloud/server.mjs">cloud/server.mjs</a>、<a href="source/CloudClient.ets">source/CloudClient.ets</a>、<a href="project/artifact/entry-default-unsigned.hap">打包产物</a>。</p>
+  <p class="note">复跑：<code>cd cloud &amp;&amp; ./start.sh</code>；端侧 <code>cd hvigor-project &amp;&amp; ./build.sh</code>；类型检查 <code>tools/arkts-verify</code>。</p>
 </main>
 
 <footer class="wrap"><p><a href="index.html">← 返回目录</a></p></footer>
